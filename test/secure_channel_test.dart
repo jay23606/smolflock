@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:smolflock/smolflock.dart';
+import 'package:smolflock/src/pipe.dart';
 import 'package:smolflock/src/secure_channel.dart';
 import 'package:test/test.dart';
 
@@ -31,7 +32,10 @@ Future<(SecureChannel, SecureChannel)> _pair(
   Uint8List Function(Uint8List data)? onDialerData,
 }) async {
   final (x, y) = await _connect(onDialerData: onDialerData);
-  return (SecureChannel.dial(x, a), SecureChannel.accept(y, b)).wait;
+  return (
+    SecureChannel.dial(SocketPipe(x), a),
+    SecureChannel.accept(SocketPipe(y), b),
+  ).wait;
 }
 
 void main() {
@@ -112,7 +116,7 @@ void main() {
 
   test('a stranger cannot make it reserve memory', () async {
     final (x, y) = await _connect();
-    final accepting = SecureChannel.accept(y, key);
+    final accepting = SecureChannel.accept(SocketPipe(y), key);
     x.add([0xff, 0xff, 0xff, 0xff]);
     await expectLater(accepting, throwsA(isA<WrongFlockException>()));
     x.destroy();

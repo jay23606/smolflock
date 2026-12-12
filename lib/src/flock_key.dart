@@ -8,7 +8,7 @@ import 'package:cryptography/cryptography.dart';
 /// People move it between devices as a [joinCode]: 24 random characters
 /// (120 bits) plus one check character that catches typing mistakes.
 class FlockKey {
-  FlockKey._(this._secret, this.joinCode, this.psk, this.tag);
+  FlockKey._(this._secret, this.joinCode, this.psk, this.tag, this.room);
 
   static const _alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
   static const _secretBytes = 15;
@@ -31,6 +31,10 @@ class FlockKey {
   /// Announced on the network so devices recognize their own flock. It is
   /// derived one way and does not reveal the join code.
   final String tag;
+
+  /// Where the devices of this flock meet on a relay. It is derived one way
+  /// too, so a relay cannot learn the join code or the [tag] from it.
+  final String room;
 
   static Future<FlockKey> generate() {
     final random = Random.secure();
@@ -109,12 +113,14 @@ class FlockKey {
       for (var i = 0; i < plain.length; i += 5) plain.substring(i, i + 5),
     ].join('-');
 
-    final tag = await derive('smolflock/1 beacon');
+    String hex(Iterable<int> bytes) =>
+        bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     return FlockKey._(
       secret,
       code,
       await derive('smolflock/1 psk'),
-      tag.take(8).map((b) => b.toRadixString(16).padLeft(2, '0')).join(),
+      hex((await derive('smolflock/1 beacon')).take(8)),
+      hex((await derive('smolflock/1 relay')).take(16)),
     );
   }
 

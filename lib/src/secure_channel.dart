@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 
 import 'flock_key.dart';
+import 'pipe.dart';
 
 /// The other side does not have our join code, or is not SmolFlock at all.
 class WrongFlockException implements Exception {
@@ -26,7 +27,7 @@ class WrongFlockException implements Exception {
 /// cannot be read and the connection is closed. The full description is in
 /// docs/protocol.md. This design has not been audited.
 class SecureChannel {
-  SecureChannel._(this._socket, this._frames, this._sendKey, this._receiveKey);
+  SecureChannel._(this._pipe, this._frames, this._sendKey, this._receiveKey);
 
   static const _version = 1;
   static const _maxHandshakeBytes = 64;
@@ -37,7 +38,7 @@ class SecureChannel {
 
   static const handshakeTimeout = Duration(seconds: 5);
 
-  final Socket _socket;
+  final BytePipe _pipe;
   final StreamIterator<Uint8List> _frames;
   final SecretKey _sendKey;
   final SecretKey _receiveKey;
@@ -47,29 +48,24 @@ class SecureChannel {
   Future<void> _lastSend = Future.value();
   bool _closed = false;
 
-  String get remote => '${_socket.remoteAddress.address}:${_socket.remotePort}';
+  static Future<SecureChannel> dial(BytePipe pipe, FlockKey key) =>
+      _handshake(pipe, key, dialer: true);
 
-  static Future<SecureChannel> dial(Socket socket, FlockKey key) =>
-      _handshake(socket, key, dialer: true);
-
-  static Future<SecureChannel> accept(Socket socket, FlockKey key) =>
-      _handshake(socket, key, dialer: false);
+  static Future<SecureChannel> accept(BytePipe pipe, FlockKey key) =>
+      _handshake(pipe, key, dialer: false);
 
   static Future<SecureChannel> _handshake(
-    Socket socket,
+    BytePipe pipe,
     FlockKey key, {
     required bool dialer,
   }) async {
     try {
-      socket.setOption(SocketOption.tcpNoDelay, true);
-      // Write errors also surface on `done`; the reading side reports them.
-      unawaited(socket.done.then((_) {}, onError: (_) {}));
       final limit = _Limit(_maxHandshakeBytes);
-      final frames = StreamIterator(_readFrames(socket, limit));
+      final frames = StreamIterator(_readFrames(pipe.incoming, limit));
       final x25519 = X25519();
       final pair = await x25519.newKeyPair();
       final mine = Uint8List.fromList((await pair.extractPublicKey()).bytes);
-      _writeFrame(socket, Uint8List.fromList([_version, ...mine]));
+      _writeFrame(pipe, Uint8List.fromList([_version, ...mine]));
 
       if (!await frames.moveNext().timeout(handshakeTimeout)) {
         throw WrongFlockException();
@@ -98,13 +94,13 @@ class SecureChannel {
       final accepterKey = SecretKey(keys.sublist(32));
       limit.bytes = maxMessageBytes + 16;
       return SecureChannel._(
-        socket,
+        pipe,
         frames,
         dialer ? dialerKey : accepterKey,
         dialer ? accepterKey : dialerKey,
       );
     } catch (_) {
-      socket.destroy();
+      pipe.close();
       rethrow;
     }
   }
@@ -162,7 +158,7 @@ class SecureChannel {
       );
       if (_closed) return;
       _writeFrame(
-        _socket,
+        _pipe,
         (BytesBuilder(copy: false)
               ..add(box.cipherText)
               ..add(box.mac.bytes))
@@ -174,23 +170,18 @@ class SecureChannel {
   void close() {
     if (_closed) return;
     _closed = true;
-    _socket.destroy();
+    _pipe.close();
   }
 
   static Uint8List _nonce(int counter) =>
       Uint8List(12)..buffer.asByteData().setUint64(4, counter);
 
-  static void _writeFrame(Socket socket, Uint8List payload) {
+  static void _writeFrame(BytePipe pipe, Uint8List payload) => pipe.add(
     // In one piece, so that a small message is also one packet.
-    final frame = Uint8List(4 + payload.length)
+    Uint8List(4 + payload.length)
       ..buffer.asByteData().setUint32(0, payload.length)
-      ..setAll(4, payload);
-    try {
-      socket.add(frame);
-    } on StateError {
-      // Already closed; the reading side reports it.
-    }
-  }
+      ..setAll(4, payload),
+  );
 
   static Stream<Uint8List> _readFrames(
     Stream<Uint8List> source,

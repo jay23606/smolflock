@@ -5,6 +5,8 @@ import 'chat.dart';
 import 'discovery.dart';
 import 'flock_key.dart';
 import 'job.dart';
+import 'pipe.dart';
+import 'relay.dart';
 import 'secure_channel.dart';
 import 'worker.dart';
 
@@ -18,6 +20,8 @@ class Flock {
     this.peers = const [],
     this.discover = true,
     this.discoveryPort = defaultDiscoveryPort,
+    this.relay,
+    this.relayDelay = const Duration(seconds: 3),
     Worker? local,
   }) {
     if (local != null) _workers[local.id] = local;
@@ -30,6 +34,13 @@ class Flock {
   final bool discover;
   final int discoveryPort;
 
+  /// Also reaches devices over the internet, if given. Whoever opened it
+  /// closes it.
+  final RelayClient? relay;
+
+  /// The head start of the local network, which is faster than a relay.
+  final Duration relayDelay;
+
   static const _retryAfter = Duration(seconds: 2);
 
   final _workers = <String, Worker>{};
@@ -39,6 +50,8 @@ class Flock {
   final _channels = <SecureChannel>{};
   BeaconListener? _listener;
   Timer? _peerTimer;
+  Timer? _relayTimer;
+  StreamSubscription<void>? _relayChanges;
   bool _closed = false;
 
   /// Addresses that answered but do not have our join code.
@@ -64,6 +77,7 @@ class Flock {
       });
       await listener.start();
     }
+    if (relay case final relay?) _useRelay(relay);
     if (peers.isNotEmpty) {
       void dialAll() {
         for (final peer in peers) {
@@ -74,6 +88,20 @@ class Flock {
       dialAll();
       _peerTimer = Timer.periodic(_retryAfter, (_) => dialAll());
     }
+  }
+
+  void _useRelay(RelayClient relay) {
+    void dialAll() {
+      for (final id in relay.serving) {
+        if (_workers[id]?.isConnected ?? false) continue;
+        unawaited(_connect('relay $id', id, () async => relay.dial(id)));
+      }
+    }
+
+    _relayChanges = relay.changes.listen((_) => Timer(relayDelay, dialAll));
+    // Also after a connection that did not work out.
+    _relayTimer = Timer.periodic(const Duration(seconds: 10), (_) => dialAll());
+    Timer(relayDelay, dialAll);
   }
 
   /// Connects to a device at a known address, once.
@@ -91,6 +119,8 @@ class Flock {
   Future<void> close() async {
     _closed = true;
     _peerTimer?.cancel();
+    _relayTimer?.cancel();
+    await _relayChanges?.cancel();
     await _listener?.stop();
     for (final channel in [..._channels]) {
       channel.close();
@@ -98,8 +128,19 @@ class Flock {
     await _changes.close();
   }
 
-  Future<void> _dial(String host, int port, String? id) async {
-    final address = '$host:$port';
+  Future<void> _dial(String host, int port, String? id) => _connect(
+    '$host:$port',
+    id,
+    () async => SocketPipe(
+      await Socket.connect(host, port, timeout: const Duration(seconds: 4)),
+    ),
+  );
+
+  Future<void> _connect(
+    String address,
+    String? id,
+    Future<BytePipe> Function() openPipe,
+  ) async {
     // One device can announce itself on several addresses.
     final target = id ?? address;
     if (_closed ||
@@ -113,12 +154,7 @@ class Flock {
     _dialing.add(target);
     SecureChannel? channel;
     try {
-      final socket = await Socket.connect(
-        host,
-        port,
-        timeout: const Duration(seconds: 4),
-      );
-      channel = await SecureChannel.dial(socket, key);
+      channel = await SecureChannel.dial(await openPipe(), key);
       _channels.add(channel);
       await channel.send({'type': 'hello'});
       final messages = StreamIterator(channel.messages);
@@ -193,6 +229,9 @@ class RemoteWorker implements Worker {
 
   final SecureChannel _channel;
   final String address;
+
+  /// Whether the connection goes through a relay.
+  bool get isRemote => address.startsWith('relay ');
   @override
   final String id;
   @override

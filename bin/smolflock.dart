@@ -22,6 +22,7 @@ Future<void> main(List<String> arguments) async {
         ..addCommand(SkillsCommand())
         ..addCommand(ChatCommand())
         ..addCommand(RunCommand())
+        ..addCommand(RelayCommand())
         ..addCommand(DemoCommand());
   try {
     exitCode = await runner.run(arguments) ?? 0;
@@ -226,6 +227,7 @@ int _positive(Command<int> command, String option) {
 class ServeCommand extends Command<int> {
   ServeCommand() {
     _addEngineOptions(this);
+    _addRelayOption(this);
     argParser
       ..addOption(
         'name',
@@ -249,8 +251,10 @@ class ServeCommand extends Command<int> {
   Future<int> run() async {
     final engine = _engineFrom(this);
     if (engine == null) usageException('Choose a model with --url or --cmd.');
+    final key = await _loadKey();
     final server = WorkerServer(
-      key: await _loadKey(),
+      key: key,
+      relay: _relayFrom(this, key),
       engine: engine,
       name: argResults!.option('name')!,
       slots: _positive(this, 'slots'),
@@ -269,11 +273,70 @@ class ServeCommand extends Command<int> {
   }
 }
 
+void _addRelayOption(Command<int> command) => command.argParser.addOption(
+  'relay',
+  help:
+      'Also connect over the internet, through this relay\n'
+      '(such as wss://relay.example.com). It cannot read anything.',
+  defaultsTo: Platform.environment['SMOLFLOCK_RELAY'],
+);
+
+/// An open connection to the relay, or null if none is wanted.
+RelayClient? _relayFrom(Command<int> command, FlockKey key) {
+  final url = command.argResults!.option('relay');
+  if (url == null || url.isEmpty) return null;
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.isScheme('ws') && !uri.isScheme('wss')) {
+    command.usageException('"$url" must start with wss://');
+  }
+  return RelayClient(uri, key)..open();
+}
+
+class RelayCommand extends Command<int> {
+  RelayCommand() {
+    argParser
+      ..addOption('port', help: 'The port to listen on.', defaultsTo: '47480')
+      ..addOption(
+        'address',
+        help: 'The address to listen on.',
+        defaultsTo: '0.0.0.0',
+      )
+      ..addFlag(
+        'behind-proxy',
+        negatable: false,
+        help: 'A web server in front sets X-Forwarded-For.',
+      );
+  }
+
+  @override
+  final name = 'relay';
+  @override
+  final description =
+      'Run a relay, so that devices can connect over the internet.\n\n'
+      'It passes encrypted data on and cannot read it. Put a web server with\n'
+      'HTTPS in front of it.';
+
+  @override
+  Future<int> run() async {
+    final relay = RelayServer(
+      address: argResults!.option('address')!,
+      port: _positive(this, 'port'),
+      trustProxy: argResults!.flag('behind-proxy'),
+    );
+    await relay.start();
+    stdout.writeln('Relay on port ${relay.boundPort}. Press Ctrl+C to stop.');
+    await ProcessSignal.sigint.watch().first;
+    await relay.stop();
+    return 0;
+  }
+}
+
 String _clock() => DateTime.now().toIso8601String().substring(11, 19);
 
 // ------------------------------------------------------------------- asking
 
 void _addFlockOptions(Command<int> command) {
+  _addRelayOption(command);
   command.argParser
     ..addMultiOption(
       'peer',
@@ -297,6 +360,21 @@ List<({String host, int port})> _peers(Command<int> command) => [
     },
 ];
 
+/// The flock with everything the options ask for, already looking for devices.
+Future<Flock> _flockFrom(Command<int> command, {Worker? local}) async {
+  final key = await _loadKey();
+  final flock = Flock(
+    key: key,
+    peers: _peers(command),
+    relay: _relayFrom(command, key),
+    // The local network has had its head start when --wait is half over.
+    relayDelay: const Duration(seconds: 1),
+    local: local,
+  );
+  await flock.open();
+  return flock;
+}
+
 class DevicesCommand extends Command<int> {
   DevicesCommand() {
     _addFlockOptions(this);
@@ -309,14 +387,14 @@ class DevicesCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final flock = Flock(key: await _loadKey(), peers: _peers(this));
-    await flock.open();
+    final flock = await _flockFrom(this);
     await Future<void>.delayed(Duration(seconds: _positive(this, 'wait')));
     final workers = flock.workers;
     for (final w in workers) {
       stdout.writeln(
         '${w.name.padRight(22)} ${w.engineName.padRight(24)} '
-        '${w.slots} ${w.slots == 1 ? 'job' : 'jobs'} at a time',
+        '${w.slots} ${w.slots == 1 ? 'job' : 'jobs'} at a time'
+        '${w is RemoteWorker && w.isRemote ? ', over the internet' : ''}',
       );
     }
     if (workers.isEmpty) {
@@ -392,8 +470,7 @@ class ChatCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final flock = Flock(key: await _loadKey(), peers: _peers(this));
-    await flock.open();
+    final flock = await _flockFrom(this);
     await Future<void>.delayed(Duration(seconds: _positive(this, 'wait')));
     final messages = [const ChatMessage(ChatRole.system, chatInstructions)];
     final lines = stdin.transform(utf8.decoder).transform(const LineSplitter());
@@ -481,14 +558,12 @@ class RunCommand extends Command<int> {
     }
 
     final engine = _engineFrom(this);
-    final flock = Flock(
-      key: await _loadKey(),
-      peers: _peers(this),
+    final flock = await _flockFrom(
+      this,
       local: engine == null
           ? null
           : LocalWorker(engine, slots: _positive(this, 'slots')),
     );
-    await flock.open();
     final quiet = args.flag('quiet');
     void say(String message) {
       if (!quiet) stderr.writeln(message);

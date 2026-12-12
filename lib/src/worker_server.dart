@@ -7,15 +7,9 @@ import 'discovery.dart';
 import 'engine.dart';
 import 'flock_key.dart';
 import 'job.dart';
+import 'pipe.dart';
+import 'relay.dart';
 import 'secure_channel.dart';
-
-String newDeviceId() {
-  final random = Random.secure();
-  return List.generate(
-    8,
-    (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-  ).join();
-}
 
 /// Lends this device to the flock: it accepts jobs, runs them on [engine] and
 /// sends the answers back.
@@ -33,8 +27,9 @@ class WorkerServer {
     this.discoveryPort = defaultDiscoveryPort,
     this.canWork,
     this.isComputer = true,
+    this.relay,
     this.log,
-  }) : id = newDeviceId();
+  }) : id = relay?.id ?? newDeviceId();
 
   final FlockKey key;
   final Engine engine;
@@ -50,6 +45,9 @@ class WorkerServer {
   /// charging, and the job goes to another device.
   final bool Function()? canWork;
   final bool isComputer;
+
+  /// Also accepts devices over the internet, if given.
+  final RelayClient? relay;
   final void Function(String message)? log;
   final String id;
 
@@ -58,7 +56,7 @@ class WorkerServer {
 
   ServerSocket? _server;
   BeaconSender? _beacon;
-  final _sockets = <Socket>{};
+  final _pipes = <BytePipe>{};
   final _running = <CancelToken>{};
 
   int get boundPort => _server!.port;
@@ -68,14 +66,8 @@ class WorkerServer {
       InternetAddress.anyIPv4,
       port,
     );
-    server.listen((socket) {
-      if (_sockets.length >= _maxConnections) {
-        socket.destroy();
-        return;
-      }
-      _sockets.add(socket);
-      unawaited(_serve(socket).whenComplete(() => _sockets.remove(socket)));
-    });
+    server.listen((socket) => _accept(SocketPipe(socket)));
+    relay?.serve(_accept);
     if (announce) {
       _beacon = BeaconSender(
         tag: key.tag,
@@ -87,31 +79,32 @@ class WorkerServer {
     }
   }
 
+  void _accept(BytePipe pipe) {
+    if (_pipes.length >= _maxConnections) return pipe.close();
+    _pipes.add(pipe);
+    unawaited(_serve(pipe).whenComplete(() => _pipes.remove(pipe)));
+  }
+
   /// Leaves the flock at once. Unfinished jobs go to other devices.
   Future<void> stop() async {
     _beacon?.stop();
+    relay?.serve(null);
     for (final cancel in [..._running]) {
       cancel.cancel();
     }
-    for (final socket in [..._sockets]) {
-      socket.destroy();
+    for (final pipe in [..._pipes]) {
+      pipe.close();
     }
     await _server?.close();
   }
 
-  Future<void> _serve(Socket socket) async {
+  Future<void> _serve(BytePipe pipe) async {
     final mine = <String, CancelToken>{};
     SecureChannel? channel;
-    // Not readable any more once the other side has gone.
-    var from = 'a device';
     try {
-      from = socket.remoteAddress.address;
-      channel = await SecureChannel.accept(socket, key);
+      channel = await SecureChannel.accept(pipe, key);
       // A stranger can connect but not say hello, so do not wait for long.
-      final strangerTimer = Timer(
-        SecureChannel.handshakeTimeout,
-        socket.destroy,
-      );
+      final strangerTimer = Timer(SecureChannel.handshakeTimeout, pipe.close);
       var welcomed = false;
       try {
         await for (final message in channel.messages) {
@@ -199,7 +192,7 @@ class WorkerServer {
         strangerTimer.cancel();
       }
     } on WrongFlockException {
-      log?.call('Refused $from: wrong join code');
+      log?.call('Refused ${pipe.remote}: wrong join code');
     } on TimeoutException {
       // Connected but never spoke.
     } on SocketException {
@@ -211,7 +204,7 @@ class WorkerServer {
         cancel.cancel();
       }
       channel?.close();
-      socket.destroy();
+      pipe.close();
     }
   }
 
