@@ -44,12 +44,14 @@ jobs:
       - name: Install it, start it, remove it
         run: packaging/windows/try_installer.ps1
       - uses: actions/upload-artifact@v7
-        if: always()
         with:
           name: windows
-          path: |
-            app/build/*-Setup.exe
-            app/build/windows-*.png
+          path: app/build/*-Setup.exe
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-screenshots
+          path: app/build/windows-*.png
 
   macos:
     runs-on: macos-latest
@@ -85,6 +87,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
+          pattern: '{windows,macos}'
           merge-multiple: true
       - name: Create a draft release
         env:
