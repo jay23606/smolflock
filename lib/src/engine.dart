@@ -30,7 +30,7 @@ class EngineException implements Exception {
 ///
 /// Implement this to connect a new runtime.
 abstract interface class Engine {
-  /// A short name people will recognise, such as `qwen3-4b`.
+  /// A short name people will recognize, such as `qwen3-4b`.
   String get name;
 
   /// Answers [job]. [seed] changes on a retry so that the model does not

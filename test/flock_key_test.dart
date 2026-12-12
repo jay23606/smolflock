@@ -14,6 +14,19 @@ void main() {
     );
   });
 
+  test('a scanned link works like the code', () async {
+    final key = await FlockKey.generate();
+    expect(await FlockKey.parse(key.link), key);
+    expect(FlockKey.parse('https://example.com'), throwsFormatException);
+  });
+
+  test('the QR code in the terminal is square', () async {
+    final lines = qrText((await FlockKey.generate()).link).split('\n');
+    expect(lines.map((l) => l.length).toSet(), hasLength(1));
+    // Two rows per line of text, plus a quiet zone all around.
+    expect(lines.length * 2, closeTo(lines.first.length, 1));
+  });
+
   test('keys are different every time', () async {
     final codes = {
       for (var i = 0; i < 50; i++) (await FlockKey.generate()).joinCode,

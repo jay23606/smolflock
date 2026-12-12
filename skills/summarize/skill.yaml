@@ -1,9 +1,9 @@
 name: summarize
-description: Summarise long documents in a few sentences.
+description: Summarize long documents in a few sentences.
 
 system: You write short, factual summaries. Use only facts from the text.
 prompt: |
-  Summarise this text in at most {{sentences}} sentences. Reply with the
+  Summarize this text in at most {{sentences}} sentences. Reply with the
   summary only.
 
   Text:

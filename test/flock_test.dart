@@ -4,11 +4,11 @@ import 'dart:io';
 import 'package:smolflock/smolflock.dart';
 import 'package:test/test.dart';
 
-/// An engine whose behaviour a test decides.
+/// An engine whose behavior a test decides.
 class FakeEngine implements Engine {
-  FakeEngine(this.behaviour);
+  FakeEngine(this.behavior);
 
-  final Future<String> Function(Job job, CancelToken cancel) behaviour;
+  final Future<String> Function(Job job, CancelToken cancel) behavior;
   int started = 0;
   int cancelled = 0;
   int running = 0;
@@ -28,7 +28,7 @@ class FakeEngine implements Engine {
     if (running > mostAtOnce) mostAtOnce = running;
     unawaited(cancel.whenCancelled.then((_) => cancelled++));
     try {
-      return Answer(await behaviour(job, cancel));
+      return Answer(await behavior(job, cancel));
     } finally {
       running--;
     }

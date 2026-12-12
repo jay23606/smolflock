@@ -19,10 +19,16 @@ class FlockKey {
   /// the flock, so treat it like a password.
   final String joinCode;
 
+  /// What the QR code holds. The prefix keeps other apps from mistaking the
+  /// code for text, and lets ours ignore unrelated QR codes.
+  String get link => '$_scheme$joinCode';
+
+  static const _scheme = 'smolflock:';
+
   /// Mixed into every connection; see `SecureChannel`.
   final Uint8List psk;
 
-  /// Announced on the network so devices recognise their own flock. It is
+  /// Announced on the network so devices recognize their own flock. It is
   /// derived one way and does not reveal the join code.
   final String tag;
 
@@ -35,14 +41,16 @@ class FlockKey {
     );
   }
 
-  /// Parses a join code. Case, spaces and dashes do not matter, and the
+  /// Parses a join code or a [link]. Case, spaces and dashes do not matter, and the
   /// look-alikes O, I and L are read as 0, 1 and 1.
   static Future<FlockKey> parse(String code) async {
-    final clean = code
-        .toUpperCase()
-        .replaceAll(RegExp(r'[\s-]'), '')
-        .replaceAll('O', '0')
-        .replaceAll(RegExp('[IL]'), '1');
+    final text = code.trim().toLowerCase();
+    final clean =
+        (text.startsWith(_scheme) ? text.substring(_scheme.length) : text)
+            .toUpperCase()
+            .replaceAll(RegExp(r'[\s-]'), '')
+            .replaceAll('O', '0')
+            .replaceAll(RegExp('[IL]'), '1');
     if (clean.length != 25) {
       throw FormatException(
         'A join code has 25 characters, but this one has ${clean.length}.',

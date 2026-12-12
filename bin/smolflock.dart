@@ -143,6 +143,14 @@ class JoinCommand extends Command<int> {
 }
 
 class CodeCommand extends Command<int> {
+  CodeCommand() {
+    argParser.addFlag(
+      'qr',
+      negatable: false,
+      help: 'Also show a QR code to scan with the phone app.',
+    );
+  }
+
   @override
   final name = 'code';
   @override
@@ -150,7 +158,17 @@ class CodeCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    stdout.writeln((await _loadKey()).joinCode);
+    final key = await _loadKey();
+    if (argResults!.flag('qr')) {
+      // White on black whatever the theme: phones cannot read inverted codes.
+      final (on, off) = stdout.supportsAnsiEscapes
+          ? ('\x1b[97;40m', '\x1b[0m')
+          : ('', '');
+      for (final line in qrText(key.link).split('\n')) {
+        stdout.writeln('$on$line$off');
+      }
+    }
+    stdout.writeln(key.joinCode);
     return 0;
   }
 }
@@ -497,6 +515,11 @@ class RunCommand extends Command<int> {
   }
 }
 
+/// Answer tokens per second of work, with reading the prompt and the network
+/// included.
+String _speed(WorkerStats w) =>
+    (w.tokens * 1000 / max(1, w.busy.inMilliseconds)).toStringAsFixed(1);
+
 void _printReport(RunReport report) {
   String seconds(Duration d) =>
       '${(d.inMilliseconds / 1000).toStringAsFixed(1)} s';
@@ -511,7 +534,8 @@ void _printReport(RunReport report) {
     stderr.writeln(
       '  ${w.name.padRight(22)} ${'${w.answers}'.padLeft(4)} good  '
       '${'${w.rejected}'.padLeft(3)} rejected  ${'${w.lost}'.padLeft(3)} lost  '
-      'busy ${seconds(w.busy)}',
+      'busy ${seconds(w.busy)}'
+      '${w.tokens == 0 ? '' : '  ${_speed(w)} tokens/s'}',
     );
   }
 }
@@ -566,7 +590,7 @@ class DemoCommand extends Command<int> {
       for (var i = 1; i <= _positive(this, 'jobs'); i++)
         Job(
           id: 'page-$i',
-          prompt: 'Summarise page $i',
+          prompt: 'Summarize page $i',
           check: (a) => [if (a.isEmpty) 'the answer is empty'],
         ),
     ];

@@ -6,6 +6,7 @@ export 'src/engine.dart';
 export 'src/flock.dart';
 export 'src/flock_key.dart';
 export 'src/job.dart';
+export 'src/qr.dart';
 export 'src/scheduler.dart';
 export 'src/secure_channel.dart' show WrongFlockException;
 export 'src/skill.dart';

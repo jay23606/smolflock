@@ -7,7 +7,7 @@ coverage/
 .idea/
 .vscode/
 *.iml
-# Models are large and have their own licences: never commit them.
+# Models are large and have their own licenses: never commit them.
 *.gguf
 *.safetensors
 models/
