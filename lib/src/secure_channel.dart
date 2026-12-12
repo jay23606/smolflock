@@ -181,12 +181,12 @@ class SecureChannel {
       Uint8List(12)..buffer.asByteData().setUint64(4, counter);
 
   static void _writeFrame(Socket socket, Uint8List payload) {
-    final header = Uint8List(4)
-      ..buffer.asByteData().setUint32(0, payload.length);
+    // In one piece, so that a small message is also one packet.
+    final frame = Uint8List(4 + payload.length)
+      ..buffer.asByteData().setUint32(0, payload.length)
+      ..setAll(4, payload);
     try {
-      socket
-        ..add(header)
-        ..add(payload);
+      socket.add(frame);
     } on StateError {
       // Already closed; the reading side reports it.
     }

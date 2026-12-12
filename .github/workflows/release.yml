@@ -20,10 +20,13 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
+      # The usual action needs unzip, which this image does not have.
+      - name: Install Flutter
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone --quiet --filter=blob:none --branch stable https://github.com/flutter/flutter.git
+          Join-Path $PWD 'flutter\bin' | Out-File -Append $env:GITHUB_PATH
+      - run: flutter --version
       - name: Install Inno Setup 7
         env:
           GH_TOKEN: ${{ github.token }}
