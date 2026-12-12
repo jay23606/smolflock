@@ -1,0 +1,92 @@
+name: Installers
+
+# Pushing to a release branch builds installers to try out. Pushing a tag such as
+# v0.1.0 also puts them into a draft release.
+on:
+  push:
+    branches: ['release/**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Install Inno Setup 7
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $file = 'innosetup-7.1.1-x64.exe'
+          gh release download is-7_1_1 --repo jrsoftware/issrc --pattern $file --dir $env:RUNNER_TEMP
+          $path = Join-Path $env:RUNNER_TEMP $file
+          $expected = '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0'
+          if ((Get-FileHash $path -Algorithm SHA256).Hash -ne $expected) { throw 'Wrong checksum' }
+          Start-Process $path -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/ALLUSERS' -Wait
+          Get-ChildItem "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
+      - run: flutter pub get
+      - run: flutter test
+      - run: packaging/windows/build_installer.ps1
+      - name: Install it, start it, remove it
+        run: packaging/windows/try_installer.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows
+          path: |
+            app/build/*-Setup.exe
+            app/build/windows-*.png
+
+  macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: packaging/macos/build_dmg.sh
+      - name: Start the app from the disk image
+        run: |
+          hdiutil verify build/SmolFlock-*.dmg
+          hdiutil attach -nobrowse -readonly build/SmolFlock-*.dmg
+          open /Volumes/SmolFlock/SmolFlock.app
+          sleep 15
+          pgrep -f SmolFlock.app/Contents/MacOS/SmolFlock
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: app/build/SmolFlock-*.dmg
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum SmolFlock-*.exe SmolFlock-*.dmg | tee SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --generate-notes \
+            --title "SmolFlock ${GITHUB_REF_NAME#v}" SmolFlock-*.exe SmolFlock-*.dmg SHA256SUMS

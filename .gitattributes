@@ -1,0 +1,6 @@
+# The same files on every system, also on Windows.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.tiff binary
+*.ttf binary
