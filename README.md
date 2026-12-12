@@ -1,45 +1,49 @@
-# SmolFlock
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="SmolFlock: your old phones and computers, one AI team." width="100%">
+</p>
 
-**Your old phones and computers, one AI team.**
+<p align="center">
+  <a href="https://github.com/zamansheikh/smolflock/actions/workflows/ci.yml"><img src="https://github.com/zamansheikh/smolflock/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-FF6B4A" alt="Apache 2.0 license"></a>
+  <a href="https://dart.dev"><img src="https://img.shields.io/badge/Dart-3.8+-7CC6E8" alt="Dart 3.8 or newer"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-welcome-FFB627" alt="Contributions welcome"></a>
+</p>
 
-SmolFlock splits a big pile of AI work across the devices you already own. Each
-device runs a small open model. If one is slow, unplugged or wrong, the others
-pick up its work. Your files stay on your own devices.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="docs/skills.md">Write a skill</a> ·
+  <a href="docs/roadmap.md">Roadmap</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-Example output:
+**SmolFlock turns the devices you already own into one AI team.** Each one runs a
+small open model. Give the flock a big pile of work and it splits it up, shares
+it out, checks every answer and recovers when a device disappears.
 
-```text
-$ smolflock run classify reviews.txt --param labels="positive, negative, neutral"
-Devices: laptop, desktop
-[1/6] laptop finished reviews.txt:1
-[2/6] desktop finished reviews.txt:2
-...
-positive
-negative
-...
-6 passed, 0 flagged, 0 failed.
-```
+No subscription. No data center. Your files stay on your own devices.
 
-> **Status: early (0.1).** The core works on macOS and is built to run on Linux
-> too. The phone app is the next milestone and does **not exist yet**. See
-> [what works today](#what-works-today).
+<p align="center">
+  <img src="docs/assets/demo.svg" alt="Replay of a real demo run: 40 jobs on four simulated phones. The fastest phone is unplugged and all 40 jobs still finish." width="100%">
+</p>
 
-## Is it ChatGPT on phones?
+## Why SmolFlock
 
-No. Many small models do not add up to one big one, and SmolFlock does not
-pretend they do. It is good at work that splits into independent pieces:
+**It's yours.** The models run on your hardware and the work travels over your own
+network, encrypted.
 
-| Good fit | Poor fit |
-|---|---|
-| Summarise 200 documents | A long conversation |
-| Label 5,000 reviews | One hard reasoning problem |
-| Translate a book, paragraph by paragraph | Steps that each need the one before |
-| Pull names and dates out of letters | Anything one device finishes in seconds |
+**It's free.** Open source, open models, and devices that are already paid for.
 
-## Try it in two minutes
+**It doesn't give up.** Unplug a device in the middle of a job. Another one picks
+it up.
 
-You need [Dart](https://dart.dev/get-dart) 3.8 or newer. No model is needed for
-the demo.
+**It checks its work.** An answer that breaks the rules is tried again somewhere
+else. If it still fails, you are told.
+
+## Quick start
+
+See it run in two minutes. You need [Dart](https://dart.dev/get-dart) 3.8 or
+newer, and no AI model.
 
 ```bash
 git clone https://github.com/zamansheikh/smolflock.git
@@ -48,125 +52,170 @@ dart pub get
 dart run smolflock demo
 ```
 
-The demo starts four simulated phones, unplugs the fastest one in the middle of
-the work, and finishes every job anyway. The phones and their answers are
-simulated; the network, encryption and recovery are the real code.
+## Lend your phone
 
-## Use it for real
+<p align="center">
+  <img src="docs/assets/app.png" alt="The SmolFlock app on a Pixel 6: joining a flock, and working on a job." width="100%">
+</p>
 
-**1. Install the command**
+Scan a code and your phone joins the flock. It downloads a small open model once,
+then helps whenever it is on a charger. It stops by itself when it gets warm, and
+one tap takes it back.
+
+The app is in [`app/`](app). There is no store release yet, so for now you build it
+with [Flutter](https://docs.flutter.dev/get-started/install):
+
+```bash
+cd app
+flutter run --release
+```
+
+Show the code to scan on your computer with `smolflock code --qr`.
+
+## Build your flock
+
+**1. Install** on each computer, from the folder you cloned.
 
 ```bash
 dart pub global activate --source path .
 ```
 
-**2. Start a flock** on one device. It prints a join code.
+**2. Connect.** Start a flock on one device, then join it from the others with the
+code it shows.
 
 ```bash
 smolflock init
-```
-
-**3. Join** from each of your other devices.
-
-```bash
 smolflock join XXXXX-XXXXX-XXXXX-XXXXX-XXXXX
 ```
 
-**4. Lend each device's model.** Any server with the OpenAI chat API works.
+**3. Lend a model.** Use any server with the OpenAI chat API, such as llama.cpp or
+Ollama.
 
 ```bash
-# llama.cpp, started with: llama-server -m your-model.gguf
 smolflock serve --url http://localhost:8080/v1
+```
 
-# Ollama
+<details>
+<summary>Use Ollama, or the model built into your Mac</summary>
+
+Ollama:
+
+```bash
 smolflock serve --url http://localhost:11434/v1 --model your-model
 ```
 
-On a Mac with Apple Intelligence you can use the built-in model, with nothing to
-download:
+A Mac with Apple Intelligence, with nothing to download:
 
 ```bash
 swiftc -O -parse-as-library tools/apple-fm/main.swift -o tools/apple-fm/apple-fm
 smolflock serve --cmd tools/apple-fm/apple-fm
 ```
 
-**5. Give the flock some work.**
+</details>
+
+**4. Put it to work.**
 
 ```bash
-smolflock devices
 smolflock run summarize letters/*.txt --out summaries.jsonl
 smolflock run translate story.txt --param to=French
+smolflock run classify reviews.txt --param labels="positive, negative, neutral"
 smolflock run extract contacts.txt --param fields="name, city, email"
 ```
 
-Add `--url` or `--cmd` to `run` as well and the device you are sitting at helps
-too.
+Other devices are found automatically. Add `--url` or `--cmd` and the device you
+are sitting at helps too.
 
 ## How it works
 
-```text
- your files ──► split into jobs ──► hand out ──► check ──► join ──► result
-                                     ▲    │         │
-                                     │    ▼         │ bad answer, or
-                                     │  devices     │ device went silent
-                                     └──────────────┘
-```
+<p align="center">
+  <img src="docs/assets/how-it-works.svg" alt="Your files are split into small jobs, shared between devices, checked, and joined into a result. A bad answer or a lost device sends the job to another device." width="100%">
+</p>
 
-- **Devices pull work.** Each one gets its next job when it finishes the last,
-  so fast devices do more and nobody has to guess speeds.
+- **Devices pull work.** Each takes its next job when it finishes the last, so
+  fast devices naturally do more.
 - **Every job has a lease.** A device that goes silent loses the job to another.
-- **Every answer is checked** against the skill's rules. Bad answers are retried
-  on another device. If none pass, the result is marked `flagged`, never hidden.
 - **Skills travel with the job.** No device is "the translation phone", so losing
-  a device never loses an ability.
-- **Idle devices race the slowest job** at the end, so one slow phone does not
-  hold everyone up.
+  one never loses an ability.
+- **Idle devices race the slowest job**, so one slow phone does not hold everyone
+  up.
 
-More detail: [architecture](docs/architecture.md) ·
-[protocol](docs/protocol.md) · [writing skills](docs/skills.md)
+Read more: [architecture](docs/architecture.md) · [protocol](docs/protocol.md)
 
-## Privacy and security
+## What it is good at
 
-- Devices need your join code. Connections are encrypted end to end with X25519
-  and ChaCha20-Poly1305.
-- **A device that works on a job can read that job.** Encryption cannot change
-  that, so only add devices you trust.
-- A job is only text for a model. It is never run as code.
-- The design has **not been audited**. Read [SECURITY.md](SECURITY.md) before
-  using it for anything sensitive.
-
-The checks cover the *form* of an answer: its length, valid JSON, an allowed
-label. They cannot tell whether a fact is true.
-
-## What works today
-
-| | Status |
+| Great for a flock | Better on one strong model |
 |---|---|
-| Finding devices, joining by code, encryption | Works |
-| Sharing work, recovery, checks, retries | Works |
-| Skills: summarize, translate, classify, extract | Works |
-| Apple's built-in model | Tested |
-| llama.cpp, Ollama and other servers | Built for their API, not tried with a real model yet |
-| macOS | Tested |
-| Linux | Expected to work, not tested by hand yet |
-| Windows | Not tested |
-| Android and iPhone app | **Next** |
-| Measured speed-up on real, separate devices | Not measured yet |
+| Summarizing 200 documents | A long conversation |
+| Labeling 5,000 reviews | One hard reasoning problem |
+| Translating a book, paragraph by paragraph | Steps that each need the one before |
+| Pulling names and dates out of letters | Work one device finishes in seconds |
 
-We will publish real measurements, including where a flock loses to a single
-device. See the [roadmap](docs/roadmap.md).
+Many small models do not add up to one giant one. What a flock gives you is
+reach: more work, done privately, on hardware you have. It helps most when your
+devices are similar. Next to a fast computer, one old phone adds little, and
+[we measured that](docs/benchmarks.md).
 
-## Contribute
+## Private by design
 
-The easiest way to help is to **add a skill**: it is one small text file, and you
-do not need to know the rest of the code. Start with
-[CONTRIBUTING.md](CONTRIBUTING.md).
+- Only devices with your join code can connect.
+- Connections are encrypted with X25519 and ChaCha20-Poly1305.
+- A job is only text for a model. It is never run as code.
+- File names stay on your device.
 
-We also need people with old phones, people who know on-device models, and people
-who find ways to break this.
+A device that works on a job can read that job, so add only devices you trust. The
+encryption design has not been independently audited yet. Details and limits are in
+[SECURITY.md](SECURITY.md).
 
-Thank you to everyone in [CONTRIBUTORS.md](CONTRIBUTORS.md).
+## Where we are
 
-## Licence
+SmolFlock is young and moving quickly.
 
-[Apache 2.0](LICENSE). SmolFlock is not connected to FLock.io.
+| Part | Status |
+|---|---|
+| Sharing work, recovery, checks and retries | ✅ Ready |
+| Joining by code, finding devices, encryption | ✅ Ready |
+| Summarize, translate, classify, extract | ✅ Ready |
+| macOS, with the built-in Apple model | ✅ Tested |
+| Linux | ✅ Automated tests |
+| Android app, with a real model | ✅ Tested on a Pixel 6 |
+| llama.cpp server | ✅ Tested |
+| Ollama, LM Studio and similar servers | 🧪 Built for their API, needs testers |
+| First [measurements on real devices](docs/benchmarks.md) | ✅ Published |
+| Measurements with several phones | ⏳ Next |
+| Android app in stores | ⏳ Planned |
+| iPhone app | ⏳ Planned |
+| Windows | 🧪 Needs testers |
+
+## Where this is going
+
+Good AI should not depend on who can afford a data center. Small models get better
+every month, and powerful phones end up in drawers every day. We want to bring the
+two together, so that a family, a classroom or a clinic can run useful AI on what
+it already has, even with poor internet.
+
+We will get there in the open, and publish real measurements along the way,
+including the ones where a flock loses. [The first ones are
+here](docs/benchmarks.md). See also the [roadmap](docs/roadmap.md).
+
+## Join the flock
+
+- **Write a skill.** It is one small text file and needs no programming.
+  [Start here](docs/skills.md).
+- **Test it** on your devices and tell us what broke.
+- **Know on-device AI, networking or security?** We would love your help.
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md), and meet the people in
+[CONTRIBUTORS.md](CONTRIBUTORS.md).
+
+If you like the idea, a ⭐ helps other people find it.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo-light.svg" alt="SmolFlock" height="56">
+  </picture>
+</p>
+
+<p align="center">
+  <sub><a href="LICENSE">Apache 2.0</a> · SmolFlock is not connected to FLock.io</sub>
+</p>

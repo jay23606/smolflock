@@ -24,6 +24,9 @@ All of these must be clean. Please:
 - keep one topic per pull request;
 - open an issue first for anything that changes the protocol or encryption.
 
+For the Android app, do the same in `app/` with `flutter analyze` and
+`flutter test`. [app/README.md](app/README.md) explains its parts.
+
 ## Connect a new model runtime
 
 Implement `Engine` in `lib/src/engine.dart`. It has a name and one method.

@@ -1,7 +1,7 @@
 # Architecture
 
-SmolFlock is one Dart package. The same code will run inside the phone app and
-in the command-line tool.
+The core is one Dart package. The same code runs inside the
+[Android app](../app) and in the command-line tool.
 
 | File in `lib/src` | What it does |
 |---|---|
@@ -13,6 +13,7 @@ in the command-line tool.
 | `scheduler.dart` | Handing out jobs, leases, checks, retries, backups |
 | `skill.dart` | Reading skills, splitting input, checking answers |
 | `engine.dart` | Connecting to a model |
+| `qr.dart` | Join codes as QR codes |
 
 ## Two roles
 

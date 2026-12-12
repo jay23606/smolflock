@@ -8,4 +8,6 @@ First version.
 - Encrypted connections.
 - Share jobs between devices, with leases, checks, retries and backups.
 - Skills: summarize, translate, classify, extract.
+- Android app that lends a phone, with protection for battery and heat.
+- Join by QR code: `smolflock code --qr`.
 - Models: any OpenAI-compatible server, or any program.

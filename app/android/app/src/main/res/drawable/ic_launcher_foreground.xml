@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Scaled so that the beak and the tail stay inside a round mask. -->
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.814" android:scaleY="0.814">
+    <path android:fillColor="#FFB627" android:pathData="M44.06,62.94Q45.06,62.94 45.06,63.94V72.92A9.98,9.98 0 0 1 35.08,82.9H26.1Q25.1,82.9 25.1,81.9V72.92A9.98,9.98 0 0 1 35.08,62.94Z"/>
+    <path android:fillColor="#14304A" android:pathData="M60.48,45.92Q62.08,45.92 62.08,47.52V61.91A16,16 0 0 1 46.09,77.91H31.69Q30.09,77.91 30.09,76.31V61.91A16,16 0 0 1 46.09,45.92Z"/>
+    <path android:fillColor="#FFF4DC" android:pathData="M58.78,47.81Q60.19,47.81 60.19,49.22V61.91A14.1,14.1 0 0 1 46.09,76.02H33.39Q31.98,76.02 31.98,74.61V61.91A14.1,14.1 0 0 1 46.09,47.81Z"/>
+    <path android:fillColor="#14304A" android:pathData="M82.6,23.21Q84.79,23.21 84.79,25.4V45.06A21.84,21.84 0 0 1 62.94,66.9H43.28Q41.1,66.9 41.1,64.72V45.06A21.84,21.84 0 0 1 62.94,23.21Z"/>
+    <path android:fillColor="#FF6B4A" android:pathData="M80.9,25.1Q82.9,25.1 82.9,27.1V45.06A19.95,19.95 0 0 1 62.94,65.01H44.99Q42.99,65.01 42.99,63.01V45.06A19.95,19.95 0 0 1 62.94,25.1Z"/>
+    <path android:fillColor="#FFB627" android:pathData="M71.32,25.1H80.9Q82.9,25.1 82.9,27.1V36.68Z"/>
+    <path android:fillColor="#0F2233" android:pathData="M64.24,41.07a2.69,2.69 0 1 0 5.39,0a2.69,2.69 0 1 0 -5.39,0Z"/>
+    </group>
+</vector>

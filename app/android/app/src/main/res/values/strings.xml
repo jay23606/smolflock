@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lending_channel">Lending this phone</string>
+    <string name="lending_title">This phone is helping your flock</string>
+    <string name="lending_stop">Stop</string>
+</resources>

@@ -1,0 +1,148 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:smolflock/smolflock.dart';
+
+import 'flock_bird.dart';
+import 'home_screen.dart';
+import 'lender.dart';
+import 'phone.dart';
+import 'phone_model.dart';
+import 'settings.dart';
+import 'welcome_screen.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final folder = await getApplicationSupportDirectory();
+  final settings = Settings.load(folder);
+  FlockKey? key;
+  if (settings.joinCode case final code?) {
+    try {
+      key = await FlockKey.parse(code);
+    } on FormatException {
+      settings.joinCode = null;
+    }
+  }
+  runApp(
+    SmolFlockApp(
+      settings: settings,
+      initialKey: key,
+      lender: Lender(phone: AndroidPhone(), settings: settings),
+      store: ModelStore(Directory(p.join(folder.path, 'models'))),
+    ),
+  );
+}
+
+class SmolFlockApp extends StatefulWidget {
+  const SmolFlockApp({
+    super.key,
+    required this.settings,
+    required this.lender,
+    required this.store,
+    this.initialKey,
+  });
+
+  final Settings settings;
+  final Lender lender;
+  final ModelStore store;
+  final FlockKey? initialKey;
+
+  @override
+  State<SmolFlockApp> createState() => _SmolFlockAppState();
+}
+
+class _SmolFlockAppState extends State<SmolFlockApp> {
+  late FlockKey? _key = widget.initialKey;
+
+  void _join(FlockKey key) {
+    widget.settings.joinCode = key.joinCode;
+    setState(() => _key = key);
+  }
+
+  void _leave() {
+    unawaited(widget.lender.stop());
+    widget.settings.joinCode = null;
+    setState(() => _key = null);
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'SmolFlock',
+    debugShowCheckedModeBanner: false,
+    theme: _theme(),
+    builder: (context, child) => AnnotatedRegion(
+      value: SystemUiOverlayStyle.light.copyWith(
+        systemNavigationBarColor: Colors.transparent,
+        statusBarColor: Colors.transparent,
+      ),
+      child: DecoratedBox(decoration: Brand.background, child: child),
+    ),
+    home: switch (_key) {
+      null => WelcomeScreen(onJoin: _join),
+      final key => HomeScreen(
+        flockKey: key,
+        settings: widget.settings,
+        lender: widget.lender,
+        store: widget.store,
+        onLeave: _leave,
+      ),
+    },
+  );
+}
+
+ThemeData _theme() {
+  const scheme = ColorScheme.dark(
+    primary: Brand.sun,
+    onPrimary: Brand.ink,
+    secondary: Brand.coral,
+    onSecondary: Brand.ink,
+    surface: Brand.card,
+    onSurface: Brand.cream,
+    onSurfaceVariant: Brand.mist,
+    outline: Brand.line,
+    error: Brand.coral,
+    onError: Brand.ink,
+  );
+  final base = ThemeData(
+    colorScheme: scheme,
+    fontFamily: 'Plus Jakarta Sans',
+    scaffoldBackgroundColor: Colors.transparent,
+  );
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(18));
+  const buttonText = TextStyle(
+    fontFamily: 'Plus Jakarta Sans',
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+  );
+  return base.copyWith(
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(58),
+        shape: shape,
+        textStyle: buttonText,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(58),
+        foregroundColor: Brand.cream,
+        side: const BorderSide(color: Brand.line, width: 2),
+        shape: shape,
+        textStyle: buttonText,
+      ),
+    ),
+    dialogTheme: const DialogThemeData(backgroundColor: Brand.ink),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Brand.ink,
+      showDragHandle: true,
+    ),
+  );
+}

@@ -1,0 +1,38 @@
+name: smolflock_app
+description: Lend your phone to your SmolFlock.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  crypto: ^3.0.7
+  flutter:
+    sdk: flutter
+  # Native libraries are tied to the exact version, so upgrades are deliberate.
+  llamadart: 0.28.0
+  material_ui: ^1.1.0
+  mobile_scanner: ^7.5.1
+  path: ^1.9.1
+  path_provider: ^2.1.6
+  smolflock:
+    path: ..
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+hooks:
+  user_defines:
+    llamadart:
+      # Only llama.cpp; the others would be downloaded and shipped for nothing.
+      llamadart_native_runtimes: [llama_cpp]
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Plus Jakarta Sans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans.ttf
