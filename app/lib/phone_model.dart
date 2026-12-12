@@ -22,7 +22,7 @@ class PhoneModel {
   final String id;
   final String name;
 
-  /// Which phones it suits.
+  /// Which devices it suits.
   final String advice;
   final int bytes;
   final String sha256;
@@ -38,7 +38,7 @@ const phoneModels = [
   PhoneModel(
     id: 'qwen3.5-0.8b',
     name: 'Qwen3.5 0.8B',
-    advice: 'Small and quick. A good start for any phone.',
+    advice: 'Small and quick. A good start for any device.',
     bytes: 532517120,
     sha256: 'bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517',
     url: 'https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf',
@@ -47,7 +47,7 @@ const phoneModels = [
   PhoneModel(
     id: 'qwen3.5-2b',
     name: 'Qwen3.5 2B',
-    advice: 'Better answers, slower. For phones with 8 GB of memory.',
+    advice: 'Better answers, slower. For 8 GB of memory or more.',
     bytes: 1280835840,
     sha256: 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223',
     url: 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf',
@@ -56,7 +56,7 @@ const phoneModels = [
   PhoneModel(
     id: 'gemma-4-e2b',
     name: 'Gemma 4 E2B',
-    advice: 'The most capable here. For new phones with 12 GB or more.',
+    advice: 'The most capable here. For 12 GB of memory or more.',
     bytes: 3106738272,
     sha256: '740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8',
     url: 'https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/0314792d7f1f7e229411f620751375812bb9faf2/gemma-4-E2B-it-Q4_K_M.gguf',
@@ -73,7 +73,7 @@ class DownloadException implements Exception {
   String toString() => message;
 }
 
-/// Keeps model files on this phone.
+/// Keeps model files on this device.
 class ModelStore {
   ModelStore(this.folder);
 

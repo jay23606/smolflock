@@ -1,0 +1,424 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:smolflock/smolflock.dart';
+
+import 'flock_bird.dart';
+import 'work.dart';
+
+/// Choose a skill, add text or files, and watch the flock do it.
+class WorkPanel extends StatefulWidget {
+  const WorkPanel({super.key, required this.work, required this.noDevicesHint});
+
+  final FlockWork work;
+
+  /// What to do when no device is connected.
+  final String noDevicesHint;
+
+  @override
+  State<WorkPanel> createState() => _WorkPanelState();
+}
+
+class _WorkPanelState extends State<WorkPanel> {
+  static const _looks = {
+    'summarize': (Icons.short_text_rounded, 'Summarize'),
+    'translate': (Icons.translate_rounded, 'Translate'),
+    'classify': (Icons.label_outline_rounded, 'Label'),
+    'extract': (Icons.data_object_rounded, 'Extract'),
+  };
+  static const _questions = {
+    'sentences': ('Longest summary, in sentences', ''),
+    'to': ('Into which language?', 'French'),
+    'labels': ('Which labels?', 'positive, negative, neutral'),
+    'fields': ('What should it find?', 'name, city, email'),
+  };
+
+  final _text = TextEditingController();
+  final _params = <String, TextEditingController>{};
+  final _files = <String, String>{};
+  List<Skill> _skills = const [];
+  Skill? _skill;
+  String? _fileProblem;
+
+  FlockWork get _work => widget.work;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_work.open());
+    unawaited(
+      loadSkills().then((skills) {
+        if (!mounted) return;
+        setState(() {
+          _skills = skills;
+          _choose(skills.first);
+        });
+      }),
+    );
+    _text.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    unawaited(_work.close());
+    _text.dispose();
+    for (final controller in _params.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  void _choose(Skill skill) {
+    _skill = skill;
+    for (final MapEntry(key: name, :value) in skill.defaults.entries) {
+      _params.putIfAbsent(
+        name,
+        () => TextEditingController(text: value)..addListener(_changed),
+      );
+    }
+  }
+
+  Map<String, String> get _inputs => {
+    ..._files,
+    if (_text.text.trim().isNotEmpty) 'Your text': _text.text,
+  };
+
+  bool get _canRun =>
+      _skill != null &&
+      _work.devices.isNotEmpty &&
+      _inputs.isNotEmpty &&
+      _skill!.defaults.keys.every((p) => _params[p]!.text.trim().isNotEmpty);
+
+  Future<void> _addFiles() async {
+    final files = await openFiles(
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          label: 'Text',
+          extensions: ['txt', 'md', 'csv', 'json', 'log'],
+          mimeTypes: ['text/*', 'application/json'],
+        ),
+      ],
+    );
+    final unreadable = <String>[];
+    for (final file in files) {
+      try {
+        var name = file.name;
+        for (var i = 2; _files.containsKey(name); i++) {
+          name = '${file.name} ($i)';
+        }
+        _files[name] = utf8.decode(await file.readAsBytes());
+      } on FormatException {
+        unreadable.add(file.name);
+      }
+    }
+    if (!mounted) return;
+    setState(
+      () => _fileProblem = unreadable.isEmpty
+          ? null
+          : 'Not a text file: ${unreadable.join(', ')}',
+    );
+  }
+
+  void _run() => unawaited(
+    _work.run(_skill!, _inputs, {
+      for (final name in _skill!.defaults.keys)
+        name: _params[name]!.text.trim(),
+    }),
+  );
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _work,
+    builder: (context, _) {
+      final text = Theme.of(context).textTheme;
+      final skill = _skill;
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        children: [
+          Text(
+            'Give your flock work',
+            style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 12),
+          _Devices(_work.devices, hint: widget.noDevicesHint),
+          const SizedBox(height: 22),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final s in _skills)
+                ChoiceChip(
+                  avatar: Icon(
+                    _looks[s.name]?.$1,
+                    color: s == skill ? Brand.ink : Brand.cream,
+                  ),
+                  showCheckmark: false,
+                  label: Text(_looks[s.name]?.$2 ?? s.name),
+                  labelStyle: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: s == skill ? Brand.ink : Brand.cream,
+                  ),
+                  padding: const EdgeInsets.all(10),
+                  selected: s == skill,
+                  selectedColor: Brand.sun,
+                  backgroundColor: Brand.card,
+                  side: const BorderSide(color: Brand.line),
+                  onSelected: _work.isRunning
+                      ? null
+                      : (_) => setState(() => _choose(s)),
+                ),
+            ],
+          ),
+          if (skill != null) ...[
+            const SizedBox(height: 10),
+            Text(skill.description, style: const TextStyle(color: Brand.mist)),
+            for (final name in skill.defaults.keys) ...[
+              const SizedBox(height: 16),
+              TextField(
+                controller: _params[name],
+                enabled: !_work.isRunning,
+                decoration: _field(
+                  _questions[name]?.$1 ?? name,
+                  _questions[name]?.$2,
+                ),
+              ),
+            ],
+          ],
+          const SizedBox(height: 16),
+          TextField(
+            controller: _text,
+            enabled: !_work.isRunning,
+            minLines: 5,
+            maxLines: 12,
+            decoration: _field('Text', 'Paste text here, or add files below'),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final name in _files.keys)
+                InputChip(
+                  label: Text(name),
+                  backgroundColor: Brand.card,
+                  side: const BorderSide(color: Brand.line),
+                  onDeleted: _work.isRunning
+                      ? null
+                      : () => setState(() => _files.remove(name)),
+                ),
+              TextButton.icon(
+                onPressed: _work.isRunning ? null : _addFiles,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add files'),
+              ),
+            ],
+          ),
+          if (_fileProblem ?? _work.problem case final problem?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(problem, style: const TextStyle(color: Brand.coral)),
+            ),
+          const SizedBox(height: 16),
+          if (_work.progress case final progress?)
+            _Progress(progress, _work.message, onCancel: _work.cancel)
+          else
+            FilledButton(
+              onPressed: _canRun ? _run : null,
+              child: const Text('Start'),
+            ),
+          if (_work.report case final report?) _Results(report),
+        ],
+      );
+    },
+  );
+
+  static InputDecoration _field(String label, String? hint) => InputDecoration(
+    labelText: label,
+    hintText: hint,
+    alignLabelWithHint: true,
+    filled: true,
+    fillColor: Brand.card,
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: const BorderSide(color: Brand.line),
+    ),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+  );
+}
+
+class _Devices extends StatelessWidget {
+  const _Devices(this.devices, {required this.hint});
+
+  final List<Worker> devices;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) => devices.isEmpty
+      ? Text(hint, style: const TextStyle(color: Brand.mist))
+      : Wrap(
+          spacing: 18,
+          runSpacing: 6,
+          children: [
+            for (final (i, device) in devices.indexed)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FlockBird(
+                    size: 22,
+                    // Out of step, like a real flock.
+                    beat: i * 0.17 % 1,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(
+                        text: device.name,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        children: [
+                          TextSpan(
+                            text: '  ${device.engineName}',
+                            style: const TextStyle(
+                              color: Brand.mist,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        );
+}
+
+class _Progress extends StatelessWidget {
+  const _Progress(this.progress, this.message, {required this.onCancel});
+
+  final ({int finished, int total}) progress;
+  final String? message;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      LinearProgressIndicator(
+        value: progress.finished == 0
+            ? null
+            : progress.finished / progress.total,
+        minHeight: 10,
+        borderRadius: BorderRadius.circular(5),
+        backgroundColor: Brand.line,
+      ),
+      const SizedBox(height: 10),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              message ?? 'Sharing the work',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Brand.mist),
+            ),
+          ),
+          TextButton(onPressed: onCancel, child: const Text('Cancel')),
+        ],
+      ),
+    ],
+  );
+}
+
+class _Results extends StatelessWidget {
+  const _Results(this.report);
+
+  final SkillReport report;
+
+  String get _all => [
+    for (final d in report.documents)
+      report.documents.length == 1 ? d.text : '# ${d.source}\n\n${d.text}',
+  ].join('\n\n');
+
+  String get _summary {
+    final devices = <String, int>{};
+    var ms = 0;
+    for (final run in report.runs) {
+      ms += run.elapsed.inMilliseconds;
+      for (final w in run.workers.values) {
+        devices[w.name] = (devices[w.name] ?? 0) + w.answers;
+      }
+    }
+    return 'Done in ${(ms / 1000).toStringAsFixed(1)} s. '
+        '${devices.entries.map((e) => '${e.key}: ${e.value}').join(', ')}';
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: 24),
+      Row(
+        children: [
+          Expanded(
+            child: Text(_summary, style: const TextStyle(color: Brand.mist)),
+          ),
+          TextButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: _all));
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text('Copied')));
+            },
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            label: const Text('Copy'),
+          ),
+        ],
+      ),
+      for (final document in report.documents) ...[
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Brand.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: document.outcome == Outcome.passed
+                  ? Brand.line
+                  : Brand.coral,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (report.documents.length > 1) ...[
+                Text(
+                  document.source,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+              ],
+              SelectableText(
+                document.text.trim().isEmpty ? 'No answer.' : document.text,
+                style: const TextStyle(height: 1.5),
+              ),
+              if (document.outcome != Outcome.passed) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Please check this one: '
+                  '${document.problems.values.expand((p) => p).toSet().join('; ')}',
+                  style: const TextStyle(color: Brand.coral),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ],
+  );
+}

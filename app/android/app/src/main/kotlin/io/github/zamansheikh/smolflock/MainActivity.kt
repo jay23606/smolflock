@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
@@ -20,6 +21,7 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
     private var batteryReceiver: BroadcastReceiver? = null
     private var heatListener: PowerManager.OnThermalStatusChangedListener? = null
     private var battery: Intent? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
 
     private val power by lazy { getSystemService(POWER_SERVICE) as PowerManager }
 
@@ -37,6 +39,10 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
                     LendingService.stop(this)
                     result.success(null)
                 }
+                "hearOthers" -> {
+                    hearOthers(call.arguments as Boolean)
+                    result.success(null)
+                }
                 "phoneName" -> result.success(Build.MODEL)
                 "askToNotify" -> {
                     askToNotify()
@@ -48,7 +54,17 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
         LendingService.onStopRequested = { events?.success(mapOf("stop" to true)) }
     }
 
+    /** To save power, Android hides announcements from apps that do not ask for them. */
+    private fun hearOthers(on: Boolean) {
+        val lock = multicastLock ?: (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager)
+            .createMulticastLock("smolflock:devices")
+            .apply { setReferenceCounted(false) }
+            .also { multicastLock = it }
+        if (on) lock.acquire() else lock.release()
+    }
+
     override fun onDestroy() {
+        multicastLock?.release()
         LendingService.onStopRequested = null
         super.onDestroy()
     }

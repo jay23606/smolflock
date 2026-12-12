@@ -6,10 +6,13 @@ import 'package:smolflock/smolflock.dart';
 
 import 'flock_bird.dart';
 import 'lender.dart';
+import 'phone.dart';
 import 'phone_engine.dart';
 import 'phone_model.dart';
 import 'practice_engine.dart';
 import 'settings.dart';
+import 'work.dart';
+import 'work_panel.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -37,7 +40,15 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _problem;
   StreamSubscription<double>? _download;
 
+  late final _work = FlockWork(
+    flockKey: widget.flockKey,
+    lender: widget.lender,
+    discover: widget.lender.announce,
+  );
+
   Lender get _lender => widget.lender;
+  String get _noun => _lender.phone.noun;
+  bool get _handheld => _lender.phone.isHandheld;
 
   /// The chosen model, if it is on this phone.
   PhoneModel? get _model {
@@ -56,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     unawaited(_download?.cancel());
+    _work.dispose();
     super.dispose();
   }
 
@@ -132,8 +144,8 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Leave this flock?'),
-        content: const Text(
-          'This phone stops helping. You can join again with the code. '
+        content: Text(
+          'This $_noun stops helping. You can join again with the code. '
           'Downloaded models stay here.',
         ),
         actions: [
@@ -184,91 +196,151 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-            children: [
-              const SizedBox(height: 12),
-              Center(child: _LivingBird(state: _lender.state)),
-              const SizedBox(height: 28),
-              Text(
-                _lender.message,
-                textAlign: TextAlign.center,
-                style: text.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _summary(),
-                textAlign: TextAlign.center,
-                style: text.bodyLarge?.copyWith(color: Brand.mist),
-              ),
-              if (problem != null) ...[
-                const SizedBox(height: 16),
-                _Notice(problem),
-              ],
-              const SizedBox(height: 28),
-              if (_lender.isOn)
-                OutlinedButton(
-                  onPressed: _toggle,
-                  child: const Text('Take this phone back'),
-                )
-              else
-                FilledButton(
-                  onPressed: _downloading == null ? _toggle : null,
-                  child: Text(
-                    _model == null && !_practice
-                        ? 'Choose a model to start'
-                        : 'Lend this phone',
-                  ),
-                ),
-              const SizedBox(height: 24),
-              _modelCard(),
-              const SizedBox(height: 12),
-              _Card(
-                child: SwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 4,
-                  ),
-                  title: const Text('Only while charging'),
-                  subtitle: const Text('Recommended. Saves the battery.'),
-                  value: widget.settings.onlyWhileCharging,
-                  onChanged: (value) {
-                    setState(() => widget.settings.onlyWhileCharging = value);
-                    _lender.rulesChanged();
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (status != null)
-                _Card(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    child: Row(
-                      children: [
-                        _Fact(
-                          '${status.battery}%',
-                          status.charging ? 'charging' : 'battery',
+          child: LayoutBuilder(
+            builder: (context, box) => box.maxWidth < 860
+                ? _centered(_lendPane(text, status, problem, withWork: true))
+                : Row(
+                    children: [
+                      SizedBox(
+                        width: 400,
+                        child: _lendPane(
+                          text,
+                          status,
+                          problem,
+                          withWork: false,
                         ),
-                        _Fact('${status.celsius.round()}°C', 'temperature'),
-                        _Fact('${widget.settings.jobsDone}', 'jobs so far'),
-                      ],
-                    ),
+                      ),
+                      const VerticalDivider(width: 1, color: Brand.line),
+                      Expanded(child: _centered(_workPanel())),
+                    ],
                   ),
-                ),
-            ],
           ),
         ),
       );
     },
   );
 
+  static Widget _centered(Widget child) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 720),
+      child: child,
+    ),
+  );
+
+  Widget _workPanel() => WorkPanel(
+    work: _work,
+    noDevicesHint:
+        'No device is helping yet. Lend this $_noun, or choose "Add another '
+        'device" in the menu.',
+  );
+
+  Future<void> _openWork() => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => DecoratedBox(
+        decoration: Brand.background,
+        child: Scaffold(
+          appBar: AppBar(),
+          body: SafeArea(child: _centered(_workPanel())),
+        ),
+      ),
+    ),
+  );
+
+  Widget _lendPane(
+    TextTheme text,
+    PhoneStatus? status,
+    String? problem, {
+    required bool withWork,
+  }) => ListView(
+    padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+    children: [
+      const SizedBox(height: 12),
+      Center(child: _LivingBird(state: _lender.state)),
+      const SizedBox(height: 28),
+      Text(
+        _lender.message,
+        textAlign: TextAlign.center,
+        style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        _summary(),
+        textAlign: TextAlign.center,
+        style: text.bodyLarge?.copyWith(color: Brand.mist),
+      ),
+      if (problem != null) ...[const SizedBox(height: 16), _Notice(problem)],
+      const SizedBox(height: 28),
+      if (_lender.isOn)
+        OutlinedButton(onPressed: _toggle, child: Text('Take this $_noun back'))
+      else
+        FilledButton(
+          onPressed: _downloading == null ? _toggle : null,
+          child: Text(
+            _model == null && !_practice
+                ? 'Choose a model to start'
+                : 'Lend this $_noun',
+          ),
+        ),
+      const SizedBox(height: 24),
+      if (withWork) ...[
+        _Card(
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 4,
+            ),
+            title: const Text('Give your flock work'),
+            subtitle: const Text('Summarize, translate, label, extract'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _openWork,
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+      _modelCard(),
+      if (_handheld) ...[
+        const SizedBox(height: 12),
+        _Card(
+          child: SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 4,
+            ),
+            title: const Text('Only while charging'),
+            subtitle: const Text('Recommended. Saves the battery.'),
+            value: widget.settings.onlyWhileCharging,
+            onChanged: (value) {
+              setState(() => widget.settings.onlyWhileCharging = value);
+              _lender.rulesChanged();
+            },
+          ),
+        ),
+      ],
+      const SizedBox(height: 12),
+      if (status != null && _handheld)
+        _Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 18),
+            child: Row(
+              children: [
+                _Fact(
+                  '${status.battery}%',
+                  status.charging ? 'charging' : 'battery',
+                ),
+                _Fact('${status.celsius.round()}°C', 'temperature'),
+                _Fact('${widget.settings.jobsDone}', 'jobs so far'),
+              ],
+            ),
+          ),
+        ),
+    ],
+  );
+
   String _summary() => switch (_lender.state) {
-    LendingState.off => 'This phone is not lent to your flock.',
+    LendingState.off => 'This $_noun is not lent to your flock.',
     LendingState.starting => 'This can take a moment.',
     LendingState.ready when _lender.jobsNow == 0 =>
-      'Your computers can use this phone now.',
+      'Your other devices can use this $_noun now.',
     LendingState.resting => 'It continues by itself.',
     _ =>
       '${_lender.jobsNow} ${_lender.jobsNow == 1 ? 'job' : 'jobs'} '
@@ -337,8 +409,8 @@ class _HomeScreenState extends State<HomeScreen> {
           _practice
               ? 'Debug builds only. Gives no real answers.'
               : model == null
-              ? 'The phone needs one to help.'
-              : 'On this phone · ${model.size}',
+              ? 'This $_noun needs one to help.'
+              : 'On this $_noun · ${model.size}',
         ),
         trailing: const Icon(Icons.chevron_right_rounded),
         onTap: _chooseModel,

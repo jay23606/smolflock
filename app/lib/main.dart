@@ -31,7 +31,10 @@ Future<void> main() async {
     SmolFlockApp(
       settings: settings,
       initialKey: key,
-      lender: Lender(phone: AndroidPhone(), settings: settings),
+      lender: Lender(
+        phone: Platform.isAndroid ? AndroidPhone() : Computer(),
+        settings: settings,
+      ),
       store: ModelStore(Directory(p.join(folder.path, 'models'))),
     ),
   );
@@ -82,7 +85,7 @@ class _SmolFlockAppState extends State<SmolFlockApp> {
       child: DecoratedBox(decoration: Brand.background, child: child),
     ),
     home: switch (_key) {
-      null => WelcomeScreen(onJoin: _join),
+      null => WelcomeScreen(phone: widget.lender.phone, onJoin: _join),
       final key => HomeScreen(
         flockKey: key,
         settings: widget.settings,

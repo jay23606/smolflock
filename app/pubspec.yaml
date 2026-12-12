@@ -1,5 +1,5 @@
 name: smolflock_app
-description: Lend your phone to your SmolFlock.
+description: Lend your devices to your SmolFlock, and give it work.
 publish_to: none
 version: 0.1.0+1
 
@@ -8,10 +8,12 @@ environment:
 
 dependencies:
   crypto: ^3.0.7
+  file_selector: ^1.1.0
   flutter:
     sdk: flutter
   # Native libraries are tied to the exact version, so upgrades are deliberate.
   llamadart: 0.28.0
+  llamadart_llama_cpp_flutter: 0.28.0
   material_ui: ^1.1.0
   mobile_scanner: ^7.5.1
   path: ^1.9.1

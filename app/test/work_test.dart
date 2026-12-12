@@ -1,0 +1,112 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:smolflock/smolflock.dart';
+import 'package:smolflock_app/lender.dart';
+import 'package:smolflock_app/main.dart';
+import 'package:smolflock_app/phone.dart';
+import 'package:smolflock_app/phone_model.dart';
+import 'package:smolflock_app/settings.dart';
+import 'package:smolflock_app/work.dart';
+import 'package:smolflock_app/work_panel.dart';
+
+import 'fakes.dart';
+
+void main() {
+  late Directory folder;
+  setUp(() => folder = Directory.systemTemp.createTempSync('smolflock'));
+  tearDown(() => folder.deleteSync(recursive: true));
+
+  test('the app has the skills of the command line', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final skills = await loadSkills();
+    final onDisk = SkillLibrary([Directory('../skills')]).all();
+    expect({for (final s in skills) s.name}, {for (final s in onDisk) s.name});
+  });
+
+  test('a lent device helps with its own work', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final key = await FlockKey.generate();
+    final lender = Lender(
+      phone: FakePhone(),
+      settings: Settings.load(folder),
+      announce: false,
+    );
+    final work = FlockWork(flockKey: key, lender: lender, discover: false);
+    await work.open();
+    expect(work.devices, isEmpty);
+
+    final joined = Completer<void>();
+    work.addListener(() {
+      if (work.devices.isNotEmpty && !joined.isCompleted) joined.complete();
+    });
+    (lender.phone as FakePhone).set();
+    await lender.start(key, () async => FakeEngine());
+    await joined.future.timeout(const Duration(seconds: 3));
+    expect(work.devices.single.name, 'Test phone');
+
+    final translate = (await loadSkills())[1];
+    await work.run(translate, {'letter': 'One.\n\nTwo.'}, {'to': 'French'});
+    expect(work.isRunning, isFalse);
+    expect(work.report!.documents.single.text, 'ok\n\nok');
+    expect(lender.jobsNow, 2);
+
+    await work.run(translate, {'letter': 'One.'}, {});
+    expect(work.problem, contains('to'));
+    await lender.stop();
+    await work.close();
+  });
+
+  for (final size in [const Size(1080, 760), const Size(420, 560)]) {
+    testWidgets('the computer layout fits in $size', (tester) async {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final key = (await tester.runAsync(FlockKey.generate))!;
+      final settings = Settings.load(folder);
+      await tester.pumpWidget(
+        SmolFlockApp(
+          settings: settings,
+          lender: Lender(
+            phone: Computer(),
+            settings: settings,
+            announce: false,
+          ),
+          store: ModelStore(folder),
+          initialKey: key,
+        ),
+      );
+      await tester.pumpAndSettle();
+      // A computer has no battery to look after.
+      expect(find.text('Only while charging'), findsNothing);
+      if (size.width < 860) {
+        await tester.tap(find.text('Give your flock work'));
+        await tester.pumpAndSettle();
+      }
+      // The skills are read from real files.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Translate'));
+      await tester.pumpAndSettle();
+      expect(find.text('Into which language?'), findsOneWidget);
+      final start = find.widgetWithText(FilledButton, 'Start');
+      await tester.scrollUntilVisible(
+        start,
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(WorkPanel),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      // Nothing to do yet, and nobody to do it.
+      expect(tester.widget<FilledButton>(start).onPressed, isNull);
+    });
+  }
+}

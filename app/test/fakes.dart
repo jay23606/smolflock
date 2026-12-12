@@ -15,6 +15,10 @@ class FakePhone implements Phone {
   void tapStop() => _status.add(null);
 
   @override
+  String get noun => 'phone';
+  @override
+  bool get isHandheld => true;
+  @override
   Stream<PhoneStatus?> get status => _status.stream;
   @override
   Future<String> name() async => 'Test phone';
@@ -28,6 +32,8 @@ class FakePhone implements Phone {
 
   @override
   Future<void> letSleep() async => awake = false;
+  @override
+  Future<void> hearOthers({required bool on}) async {}
 }
 
 class FakeEngine implements DisposableEngine {

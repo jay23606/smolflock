@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 /// Battery and heat, as Android reports them.
@@ -52,19 +55,63 @@ class LendingRules {
   }
 }
 
-/// What the app needs from Android. Tests replace it.
+/// What the app needs from the device it runs on. Tests replace it.
 abstract interface class Phone {
+  /// What to call the device in a sentence.
+  String get noun;
+
+  /// Whether it has a camera to scan with, and a battery and heat to mind.
+  bool get isHandheld;
+
   /// A null stands for a tap on Stop in the notification.
   Stream<PhoneStatus?> get status;
   Future<String> name();
   Future<void> askToNotify();
   Future<void> keepAwake(String notification);
   Future<void> letSleep();
+
+  /// Lets announcements from other devices through while [on].
+  Future<void> hearOthers({required bool on});
+}
+
+/// A Mac or a Windows PC. It has a fan, so there is nothing to protect.
+class Computer implements Phone {
+  @override
+  String get noun => 'computer';
+
+  @override
+  bool get isHandheld => false;
+
+  @override
+  Stream<PhoneStatus?> get status => Stream.value(
+    const PhoneStatus(battery: 100, charging: true, celsius: 25),
+  );
+
+  @override
+  Future<String> name() async => Platform.localHostname.split('.').first;
+
+  @override
+  Future<void> askToNotify() async {}
+
+  @override
+  Future<void> keepAwake(String notification) async {}
+
+  @override
+  Future<void> letSleep() async {}
+
+  @override
+  Future<void> hearOthers({required bool on}) async {}
 }
 
 class AndroidPhone implements Phone {
   static const _lending = MethodChannel('smolflock/lending');
   static const _status = EventChannel('smolflock/status');
+
+  @override
+  String get noun => 'phone';
+
+  @override
+  bool get isHandheld => true;
 
   @override
   late final Stream<PhoneStatus?> status = _status.receiveBroadcastStream().map(
@@ -98,4 +145,8 @@ class AndroidPhone implements Phone {
 
   @override
   Future<void> letSleep() => _lending.invokeMethod('stop');
+
+  @override
+  Future<void> hearOthers({required bool on}) =>
+      _lending.invokeMethod('hearOthers', on);
 }

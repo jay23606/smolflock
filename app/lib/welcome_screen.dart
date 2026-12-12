@@ -2,15 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:mobile_scanner/mobile_scanner.dart' hide Phone;
 import 'package:smolflock/smolflock.dart';
 
 import 'flock_bird.dart';
+import 'phone.dart';
 
 /// Shown until this phone is in a flock.
 class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key, required this.onJoin});
+  const WelcomeScreen({super.key, required this.phone, required this.onJoin});
 
+  final Phone phone;
   final void Function(FlockKey key) onJoin;
 
   Future<void> _scan(BuildContext context) async {
@@ -27,70 +29,94 @@ class WelcomeScreen extends StatelessWidget {
     if (key != null) onJoin(key);
   }
 
+  Future<void> _create() async => onJoin(await FlockKey.generate());
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final handheld = phone.isHandheld;
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) => SingleChildScrollView(
             padding: const EdgeInsets.all(28),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: (box.maxHeight - 56).clamp(0, double.infinity),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const FlockBird(size: 132),
-                      const SizedBox(height: 36),
-                      Text(
-                        'Your old phone\njust got a new job.',
-                        style: text.headlineLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          height: 1.15,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Lend it to your flock, and it helps your computers '
-                        'with AI work. Everything stays on devices you own.',
-                        style: text.bodyLarge?.copyWith(
-                          color: Brand.mist,
-                          height: 1.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 36),
-                    child: Column(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 520,
+                  minHeight: (box.maxHeight - 56).clamp(0, double.infinity),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        FilledButton.icon(
-                          onPressed: () => _scan(context),
-                          icon: const Icon(Icons.qr_code_scanner_rounded),
-                          label: const Text('Scan the join code'),
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton(
-                          onPressed: () => _type(context),
-                          child: const Text('Type it instead'),
+                        const FlockBird(size: 132),
+                        const SizedBox(height: 36),
+                        Text(
+                          handheld
+                              ? 'Your old phone\njust got a new job.'
+                              : 'Your devices,\none AI team.',
+                          style: text.headlineLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            height: 1.15,
+                          ),
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'On your computer, run  smolflock code --qr',
-                          textAlign: TextAlign.center,
-                          style: text.bodyMedium?.copyWith(color: Brand.mist),
+                          handheld
+                              ? 'Lend it to your flock, and it helps your '
+                                    'computers with AI work. Everything stays on '
+                                    'devices you own.'
+                              : 'Give your flock a pile of work, and your phones '
+                                    'and computers do it together. Everything '
+                                    'stays on devices you own.',
+                          style: text.bodyLarge?.copyWith(
+                            color: Brand.mist,
+                            height: 1.5,
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                ],
+                    Padding(
+                      padding: const EdgeInsets.only(top: 36),
+                      child: Column(
+                        children: [
+                          if (handheld) ...[
+                            FilledButton.icon(
+                              onPressed: () => _scan(context),
+                              icon: const Icon(Icons.qr_code_scanner_rounded),
+                              label: const Text('Scan the join code'),
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                              onPressed: () => _type(context),
+                              child: const Text('Type it instead'),
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: _create,
+                              child: const Text('Start a new flock here'),
+                            ),
+                          ] else ...[
+                            FilledButton(
+                              onPressed: _create,
+                              child: const Text('Start a flock'),
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                              onPressed: () => _type(context),
+                              child: const Text('Join with a code'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -171,9 +197,10 @@ class _ScanScreenState extends State<ScanScreen> {
               ),
               child: Text(
                 _unrelated
-                    ? 'That is not a SmolFlock code. Show one on your computer '
-                          'with  smolflock code --qr'
-                    : 'Point the camera at the code on your computer.',
+                    ? 'That is not a SmolFlock code. On your other device, choose '
+                          '"Add another device".'
+                    : 'On your other device, choose "Add another device" and point '
+                          'the camera at the code.',
                 textAlign: TextAlign.center,
               ),
             ),

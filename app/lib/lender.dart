@@ -115,7 +115,7 @@ class Lender extends ChangeNotifier {
     } on Exception catch (e) {
       await engine?.dispose();
       if (turn != _turn) return;
-      problem = 'This phone could not start lending. $e';
+      problem = 'This ${phone.noun} could not start lending. $e';
       await stop();
     }
   }

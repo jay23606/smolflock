@@ -16,13 +16,15 @@ class PhoneEngine implements DisposableEngine {
   static Future<PhoneEngine> load(File file, String name) async {
     final llama = await LlamaEngine.load(
       LlamaModel(ModelSource.path(file.path)),
-      params: const ModelParams(
-        // Room for the longest piece a skill sends, plus its answer.
-        contextSize: 4096,
-        // Phone GPUs vary too much to rely on.
-        preferredBackend: GpuBackend.cpu,
-        gpuLayers: 0,
-      ),
+      // Room for the longest piece a skill sends, plus its answer.
+      params: Platform.isAndroid
+          // Phone GPUs vary too much to rely on.
+          ? const ModelParams(
+              contextSize: 4096,
+              preferredBackend: GpuBackend.cpu,
+              gpuLayers: 0,
+            )
+          : const ModelParams(contextSize: 4096),
     );
     return PhoneEngine._(llama, name);
   }
