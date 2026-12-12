@@ -1,0 +1,13 @@
+/// Turn the phones and computers you already own into one AI team.
+library;
+
+export 'src/discovery.dart' show defaultDiscoveryPort;
+export 'src/engine.dart';
+export 'src/flock.dart';
+export 'src/flock_key.dart';
+export 'src/job.dart';
+export 'src/scheduler.dart';
+export 'src/secure_channel.dart' show WrongFlockException;
+export 'src/skill.dart';
+export 'src/worker.dart';
+export 'src/worker_server.dart';

@@ -1,0 +1,20 @@
+name: classify
+description: Give each line one label from your own list.
+
+system: You sort text into categories. You answer with one label and nothing else.
+prompt: |
+  Choose the label that fits this text best.
+  Labels: {{labels}}
+  Reply with one label, written exactly as above.
+
+  Text:
+  {{input}}
+
+params:
+  labels:
+
+split: lines
+temperature: 0
+max_tokens: 20
+checks:
+  - one_of: "{{labels}}"

@@ -1,0 +1,16 @@
+name: translate
+description: Translate text paragraph by paragraph.
+
+system: You are a careful translator. Keep names, numbers and formatting.
+prompt: |
+  Translate this text into {{to}}. Reply with the translation only.
+
+  Text:
+  {{input}}
+
+params:
+  to:
+
+split: paragraphs
+join: "\n\n"
+max_tokens: 1024

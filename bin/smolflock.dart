@@ -1,0 +1,598 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:math';
+
+import 'package:args/command_runner.dart';
+import 'package:path/path.dart' as p;
+import 'package:smolflock/smolflock.dart';
+
+Future<void> main(List<String> arguments) async {
+  final runner =
+      CommandRunner<int>(
+          'smolflock',
+          'Turn the phones and computers you already own into one AI team.',
+        )
+        ..addCommand(InitCommand())
+        ..addCommand(JoinCommand())
+        ..addCommand(CodeCommand())
+        ..addCommand(ServeCommand())
+        ..addCommand(DevicesCommand())
+        ..addCommand(SkillsCommand())
+        ..addCommand(RunCommand())
+        ..addCommand(DemoCommand());
+  try {
+    exitCode = await runner.run(arguments) ?? 0;
+  } on UsageException catch (e) {
+    stderr.writeln(e);
+    exitCode = 64;
+  } on FormatException catch (e) {
+    stderr.writeln(e.message);
+    exitCode = 64;
+  } on FileSystemException catch (e) {
+    stderr.writeln('${e.message}: ${e.path}');
+    exitCode = 66;
+  } on SocketException catch (e) {
+    stderr.writeln('Network problem: ${e.message}');
+    exitCode = 69;
+  }
+  // Closed connections may keep timers for a moment; we are done.
+  await stdout.flush();
+  exit(exitCode);
+}
+
+// ---------------------------------------------------------------- key file
+
+File get _keyFile {
+  final home =
+      Platform.environment['SMOLFLOCK_HOME'] ??
+      p.join(
+        Platform.environment['HOME'] ??
+            Platform.environment['USERPROFILE'] ??
+            '.',
+        '.smolflock',
+      );
+  return File(p.join(home, 'flock.key'));
+}
+
+Future<FlockKey> _loadKey() {
+  if (!_keyFile.existsSync()) {
+    throw const FormatException(
+      'This device is not in a flock yet. Run "smolflock init" to start one, '
+      'or "smolflock join <code>" to join one.',
+    );
+  }
+  return FlockKey.parse(_keyFile.readAsStringSync().trim());
+}
+
+Future<void> _saveKey(FlockKey key, {required bool replace}) async {
+  if (_keyFile.existsSync() && !replace) {
+    if (await _loadKey() == key) return;
+    throw const FormatException(
+      'This device is already in a flock. Use --replace to leave it.',
+    );
+  }
+  _keyFile.parent.createSync(recursive: true);
+  _keyFile.writeAsStringSync('');
+  if (!Platform.isWindows) {
+    final result = await Process.run('chmod', ['600', _keyFile.path]);
+    if (result.exitCode != 0) {
+      throw FileSystemException('Could not protect the key', _keyFile.path);
+    }
+  }
+  _keyFile.writeAsStringSync('${key.joinCode}\n');
+}
+
+class InitCommand extends Command<int> {
+  InitCommand() {
+    argParser.addFlag(
+      'replace',
+      negatable: false,
+      help: 'Leave the current flock and start a new one.',
+    );
+  }
+
+  @override
+  final name = 'init';
+  @override
+  final description = 'Start a new flock and show its join code.';
+
+  @override
+  Future<int> run() async {
+    final key = await FlockKey.generate();
+    await _saveKey(key, replace: argResults!.flag('replace'));
+    stdout.writeln('''
+Your flock is ready. On each of your other devices, run:
+
+  smolflock join ${key.joinCode}
+
+Treat this code like a password: anyone who has it can read the jobs you send
+and use your devices. Show it again with "smolflock code".''');
+    return 0;
+  }
+}
+
+class JoinCommand extends Command<int> {
+  JoinCommand() {
+    argParser.addFlag(
+      'replace',
+      negatable: false,
+      help: 'Leave the current flock first.',
+    );
+  }
+
+  @override
+  final name = 'join';
+  @override
+  final description = 'Join a flock with the code from another device.';
+  @override
+  final invocation = 'smolflock join <code>';
+
+  @override
+  Future<int> run() async {
+    final code = argResults!.rest.join();
+    if (code.isEmpty) usageException('Give the join code.');
+    await _saveKey(
+      await FlockKey.parse(code),
+      replace: argResults!.flag('replace'),
+    );
+    stdout.writeln('Joined. Lend this device with "smolflock serve".');
+    return 0;
+  }
+}
+
+class CodeCommand extends Command<int> {
+  @override
+  final name = 'code';
+  @override
+  final description = 'Show the join code of this flock.';
+
+  @override
+  Future<int> run() async {
+    stdout.writeln((await _loadKey()).joinCode);
+    return 0;
+  }
+}
+
+// ----------------------------------------------------------------- engines
+
+void _addEngineOptions(Command<int> command) {
+  command.argParser
+    ..addOption(
+      'url',
+      help:
+          'A model server with the OpenAI API, such as\n'
+          'http://localhost:8080/v1 (llama.cpp) or\n'
+          'http://localhost:11434/v1 (Ollama).',
+    )
+    ..addOption('model', help: 'The model to ask that server for.')
+    ..addOption('cmd', help: 'A program to run for each job instead.')
+    ..addOption(
+      'slots',
+      help: 'How many jobs to run at the same time.',
+      defaultsTo: '1',
+    );
+}
+
+Engine? _engineFrom(Command<int> command) {
+  final args = command.argResults!;
+  final url = args.option('url');
+  final cmd = args.option('cmd');
+  if (url != null && cmd != null) {
+    command.usageException('Use either --url or --cmd.');
+  }
+  if (url != null) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.isScheme('http') && !uri.isScheme('https')) {
+      command.usageException('"$url" is not a web address.');
+    }
+    return OpenAiEngine(
+      uri,
+      model: args.option('model') ?? 'default',
+      apiKey: Platform.environment['SMOLFLOCK_API_KEY'],
+    );
+  }
+  return cmd == null ? null : CommandEngine(cmd);
+}
+
+int _positive(Command<int> command, String option) {
+  final value = int.tryParse(command.argResults!.option(option)!);
+  if (value == null || value < 1) {
+    command.usageException('--$option must be a number above 0.');
+  }
+  return value;
+}
+
+class ServeCommand extends Command<int> {
+  ServeCommand() {
+    _addEngineOptions(this);
+    argParser
+      ..addOption(
+        'name',
+        help: 'What to call this device.',
+        defaultsTo: Platform.localHostname.split('.').first,
+      )
+      ..addOption('port', help: 'The port to listen on.', defaultsTo: '47475')
+      ..addFlag(
+        'announce',
+        defaultsTo: true,
+        help: 'Let other devices find this one on the network.',
+      );
+  }
+
+  @override
+  final name = 'serve';
+  @override
+  final description = 'Lend this device and its model to your flock.';
+
+  @override
+  Future<int> run() async {
+    final engine = _engineFrom(this);
+    if (engine == null) usageException('Choose a model with --url or --cmd.');
+    final server = WorkerServer(
+      key: await _loadKey(),
+      engine: engine,
+      name: argResults!.option('name')!,
+      slots: _positive(this, 'slots'),
+      port: _positive(this, 'port'),
+      announce: argResults!.flag('announce'),
+      log: (message) => stdout.writeln('${_clock()}  $message'),
+    );
+    await server.start();
+    stdout.writeln(
+      '${server.name} is lending ${engine.name} on port ${server.boundPort}. '
+      'Press Ctrl+C to stop.',
+    );
+    await ProcessSignal.sigint.watch().first;
+    await server.stop();
+    return 0;
+  }
+}
+
+String _clock() => DateTime.now().toIso8601String().substring(11, 19);
+
+// ------------------------------------------------------------------- asking
+
+void _addFlockOptions(Command<int> command) {
+  command.argParser
+    ..addMultiOption(
+      'peer',
+      help: 'A device at a known address (host:port). Can be repeated.',
+    )
+    ..addOption(
+      'wait',
+      help: 'Seconds to look for devices before starting.',
+      defaultsTo: '4',
+    );
+}
+
+List<({String host, int port})> _peers(Command<int> command) => [
+  for (final peer in command.argResults!.multiOption('peer'))
+    switch (Uri.tryParse('tcp://$peer')) {
+      final Uri uri when uri.host.isNotEmpty => (
+        host: uri.host,
+        port: uri.hasPort ? uri.port : 47475,
+      ),
+      _ => command.usageException('"$peer" is not host:port.'),
+    },
+];
+
+class DevicesCommand extends Command<int> {
+  DevicesCommand() {
+    _addFlockOptions(this);
+  }
+
+  @override
+  final name = 'devices';
+  @override
+  final description = 'Show which devices of your flock are reachable.';
+
+  @override
+  Future<int> run() async {
+    final flock = Flock(key: await _loadKey(), peers: _peers(this));
+    await flock.open();
+    await Future<void>.delayed(Duration(seconds: _positive(this, 'wait')));
+    final workers = flock.workers;
+    for (final w in workers) {
+      stdout.writeln(
+        '${w.name.padRight(22)} ${w.engineName.padRight(24)} '
+        '${w.slots} ${w.slots == 1 ? 'job' : 'jobs'} at a time',
+      );
+    }
+    if (workers.isEmpty) {
+      stdout.writeln(
+        'No devices found. Is "smolflock serve" running on one, on the same '
+        'network? Some networks block discovery: try --peer host:port.',
+      );
+    }
+    for (final address in flock.refused) {
+      stdout.writeln('$address refused the connection: different join code?');
+    }
+    await flock.close();
+    return workers.isEmpty ? 1 : 0;
+  }
+}
+
+Future<SkillLibrary> _library(String? extra) async {
+  final package = await Isolate.resolvePackageUri(
+    Uri.parse('package:smolflock/smolflock.dart'),
+  );
+  final exeFolder = p.dirname(Platform.resolvedExecutable);
+  return SkillLibrary([
+    if (extra != null) Directory(extra),
+    Directory(p.join(_keyFile.parent.path, 'skills')),
+    if (package != null)
+      Directory(p.join(p.dirname(p.dirname(package.toFilePath())), 'skills')),
+    // Next to a compiled program, or next to its bin folder.
+    if (package == null) ...[
+      Directory(p.join(exeFolder, 'skills')),
+      Directory(p.join(p.dirname(exeFolder), 'skills')),
+    ],
+  ]);
+}
+
+void _addSkillsOption(Command<int> command) => command.argParser.addOption(
+  'skills',
+  help: 'A folder with your own skills.',
+);
+
+class SkillsCommand extends Command<int> {
+  SkillsCommand() {
+    _addSkillsOption(this);
+  }
+
+  @override
+  final name = 'skills';
+  @override
+  final description = 'List what your flock can do.';
+
+  @override
+  Future<int> run() async {
+    for (final s in (await _library(argResults!.option('skills'))).all()) {
+      final params = [
+        for (final MapEntry(:key, :value) in s.defaults.entries)
+          value == null ? '--param $key=...' : '[--param $key=$value]',
+      ].join(' ');
+      stdout.writeln('${s.name.padRight(12)} ${s.description}');
+      if (params.isNotEmpty) stdout.writeln('${' ' * 13}$params');
+    }
+    return 0;
+  }
+}
+
+class RunCommand extends Command<int> {
+  RunCommand() {
+    _addFlockOptions(this);
+    _addEngineOptions(this);
+    _addSkillsOption(this);
+    argParser
+      ..addMultiOption(
+        'param',
+        splitCommas: false,
+        help: 'A value for the skill, such as to=French. Can be repeated.',
+      )
+      ..addOption('out', help: 'Write results to this file as JSON lines.')
+      ..addFlag('quiet', negatable: false, help: 'Do not show progress.');
+  }
+
+  @override
+  final name = 'run';
+  @override
+  final description =
+      'Do a job with your flock.\n\n'
+      'Reads the files, or standard input if there are none. With --url or\n'
+      '--cmd, this device works too.';
+  @override
+  final invocation = 'smolflock run <skill> [files]';
+
+  @override
+  Future<int> run() async {
+    final args = argResults!;
+    if (args.rest.isEmpty) usageException('Choose a skill.');
+    final skill = (await _library(args.option('skills'))).find(args.rest.first);
+    final params = <String, String>{};
+    for (final param in args.multiOption('param')) {
+      final i = param.indexOf('=');
+      if (i < 1) usageException('"$param" is not name=value.');
+      params[param.substring(0, i)] = param.substring(i + 1);
+    }
+    final files = args.rest.skip(1).toList();
+    final inputs = {
+      if (files.isEmpty)
+        'input': await utf8.decodeStream(stdin)
+      else
+        for (final file in files) file: await File(file).readAsString(),
+    };
+    final jobs = {
+      for (final MapEntry(key: source, value: text) in inputs.entries)
+        source: skill.jobsFor(text, source: source, params: params),
+    };
+
+    final engine = _engineFrom(this);
+    final flock = Flock(
+      key: await _loadKey(),
+      peers: _peers(this),
+      local: engine == null
+          ? null
+          : LocalWorker(engine, slots: _positive(this, 'slots')),
+    );
+    await flock.open();
+    final quiet = args.flag('quiet');
+    void say(String message) {
+      if (!quiet) stderr.writeln(message);
+    }
+
+    // Others may join later, but a short wait gives everyone a fair start.
+    await Future<void>.delayed(Duration(seconds: _positive(this, 'wait')));
+    say('Devices: ${flock.workers.map((w) => w.name).join(', ')}');
+    for (final address in flock.refused) {
+      say('$address refused the connection: different join code?');
+    }
+    final scheduler = Scheduler(
+      workers: () => flock.workers,
+      changes: flock.changes,
+    );
+    void show(RunEvent e) => say('[${e.finished}/${e.total}] ${e.message}');
+    final first = await scheduler.run([
+      ...jobs.values.expand((j) => j),
+    ], onEvent: show);
+    final byJob = {for (final r in first.results) r.job: r};
+
+    // Merge the parts of each document where the skill asks for it.
+    final finishers = <String, Job>{};
+    for (final MapEntry(key: source, value: parts) in jobs.entries) {
+      final answers = [for (final job in parts) byJob[job]!.answer?.text];
+      if (answers.contains(null)) continue;
+      final job = skill.finishJob(
+        answers.nonNulls.toList(),
+        source: source,
+        params: params,
+      );
+      if (job != null) finishers[source] = job;
+    }
+    final second = finishers.isEmpty
+        ? null
+        : await scheduler.run([...finishers.values], onEvent: show);
+    for (final r in second?.results ?? const <JobResult>[]) {
+      byJob[r.job] = r;
+    }
+    await flock.close();
+
+    final out = args.option('out');
+    final sink = out == null ? null : File(out).openWrite();
+    var worst = Outcome.passed;
+    for (final MapEntry(key: source, value: parts) in jobs.entries) {
+      final finished = byJob[finishers[source]];
+      final results = [for (final job in parts) byJob[job]!];
+      final used = finished?.answer != null ? [finished!] : results;
+      final text = used.map((r) => r.answer?.text ?? '').join(skill.joinWith);
+      final all = [...results, ?finished];
+      final outcome =
+          Outcome.values[all.fold(0, (w, r) => max(w, r.outcome.index))];
+      if (outcome.index > worst.index) worst = outcome;
+      if (sink != null) {
+        sink.writeln(
+          jsonEncode({
+            'source': source,
+            'outcome': outcome.name,
+            'text': text,
+            if (outcome != Outcome.passed)
+              'problems': {
+                for (final r in all)
+                  if (r.outcome != Outcome.passed) r.job.id: r.problems,
+              },
+          }),
+        );
+      } else {
+        if (jobs.length > 1) stdout.writeln('== $source');
+        stdout.writeln(text);
+      }
+    }
+    await sink?.close();
+    for (final report in [first, ?second]) {
+      if (!quiet) _printReport(report);
+    }
+    return worst == Outcome.failed ? 1 : 0;
+  }
+}
+
+void _printReport(RunReport report) {
+  String seconds(Duration d) =>
+      '${(d.inMilliseconds / 1000).toStringAsFixed(1)} s';
+  stderr.writeln(
+    '\n${report.results.length} jobs in ${seconds(report.elapsed)}: '
+    '${report.count(Outcome.passed)} passed, '
+    '${report.count(Outcome.flagged)} flagged, '
+    '${report.count(Outcome.failed)} failed. '
+    '${report.retries} retries, ${report.backups} backups.',
+  );
+  for (final w in report.workers.values) {
+    stderr.writeln(
+      '  ${w.name.padRight(22)} ${'${w.answers}'.padLeft(4)} good  '
+      '${'${w.rejected}'.padLeft(3)} rejected  ${'${w.lost}'.padLeft(3)} lost  '
+      'busy ${seconds(w.busy)}',
+    );
+  }
+}
+
+class DemoCommand extends Command<int> {
+  DemoCommand() {
+    argParser
+      ..addOption('devices', help: 'How many devices.', defaultsTo: '4')
+      ..addOption('jobs', help: 'How many jobs.', defaultsTo: '40');
+  }
+
+  @override
+  final name = 'demo';
+  @override
+  final description =
+      'Watch a simulated flock lose a device and recover.\n\n'
+      'The devices and their answers are simulated. The connections,\n'
+      'encryption, scheduling and recovery are the real code.';
+
+  @override
+  Future<int> run() async {
+    final count = _positive(this, 'devices');
+    final key = await FlockKey.generate();
+    final servers = [
+      for (var i = 0; i < count; i++)
+        WorkerServer(
+          key: key,
+          name: 'sim-phone-${i + 1}',
+          announce: false,
+          engine: SimulatedEngine(
+            seed: i,
+            // Each one slower than the last, and the second one sloppy.
+            delay: Duration(milliseconds: 250 + 150 * i),
+            badAnswerRate: i == 1 ? 0.2 : 0.02,
+          ),
+        ),
+    ];
+    for (final server in servers) {
+      await server.start();
+    }
+    final flock = Flock(
+      key: key,
+      discover: false,
+      peers: [for (final s in servers) (host: '127.0.0.1', port: s.boundPort)],
+    );
+    await flock.open();
+    await flock.waitForWorkers(count, const Duration(seconds: 5));
+    stderr.writeln(
+      'SIMULATION: ${flock.workers.length} pretend phones, real network code.',
+    );
+    final jobs = [
+      for (var i = 1; i <= _positive(this, 'jobs'); i++)
+        Job(
+          id: 'page-$i',
+          prompt: 'Summarise page $i',
+          check: (a) => [if (a.isEmpty) 'the answer is empty'],
+        ),
+    ];
+    var unplugged = count < 2;
+    final report =
+        await Scheduler(
+          workers: () => flock.workers,
+          changes: flock.changes,
+        ).run(
+          jobs,
+          onEvent: (e) {
+            stderr.writeln('[${e.finished}/${e.total}] ${e.message}');
+            if (!unplugged && e.finished >= jobs.length ~/ 3) {
+              unplugged = true;
+              stderr.writeln(
+                '>>> Unplugging ${servers.first.name}, the fastest',
+              );
+              unawaited(servers.first.stop());
+            }
+          },
+        );
+    _printReport(report);
+    await flock.close();
+    for (final server in servers) {
+      await server.stop();
+    }
+    return report.count(Outcome.passed) == jobs.length ? 0 : 1;
+  }
+}

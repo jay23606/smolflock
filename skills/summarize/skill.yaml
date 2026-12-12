@@ -1,0 +1,25 @@
+name: summarize
+description: Summarise long documents in a few sentences.
+
+system: You write short, factual summaries. Use only facts from the text.
+prompt: |
+  Summarise this text in at most {{sentences}} sentences. Reply with the
+  summary only.
+
+  Text:
+  {{input}}
+
+params:
+  sentences: 3
+
+split: words
+max_words: 600
+finish: |
+  These are summaries of the parts of one document, in order. Merge them into
+  one summary of at most {{sentences}} sentences. Reply with the summary only.
+
+  {{input}}
+
+max_tokens: 300
+checks:
+  - max_words: 150

@@ -1,0 +1,20 @@
+name: extract
+description: Pull fields out of each paragraph as JSON.
+
+system: You extract data. You answer with one JSON object and nothing else.
+prompt: |
+  Extract these fields from the text: {{fields}}
+  Reply with one JSON object that has exactly these keys. Use null for a field
+  that is not in the text. Do not use a code block.
+
+  Text:
+  {{input}}
+
+params:
+  fields:
+
+split: paragraphs
+temperature: 0
+max_tokens: 400
+checks:
+  - json_keys: "{{fields}}"
