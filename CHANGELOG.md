@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-13)
 
 - **Chat**, in the app and with `smolflock chat`. The strongest device answers, and
   another one takes over if it leaves.
