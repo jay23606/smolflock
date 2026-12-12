@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="#download">Download</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="docs/skills.md">Write a skill</a> ·
@@ -40,10 +41,38 @@ it up.
 **It checks its work.** An answer that breaks the rules is tried again somewhere
 else. If it still fails, you are told.
 
+## Download
+
+<p align="center">
+  <img src="docs/assets/desktop.png" alt="The SmolFlock app on a Mac, translating a text together with a phone." width="100%">
+</p>
+
+| | |
+|---|---|
+| **Mac** | [Disk image](https://github.com/zamansheikh/smolflock/releases/latest) for macOS 14 or newer, Apple and Intel |
+| **Windows** | [Installer](https://github.com/zamansheikh/smolflock/releases/latest) for Windows 10 or newer, 64-bit |
+| **Android** | Not in stores yet, see [Lend your phone](#lend-your-phone) |
+
+Open the app, choose **Start a flock**, pick a model and you can give it work. Add
+your other devices from the menu.
+
+<details>
+<summary>Your computer warns you about the app?</summary>
+
+SmolFlock is not signed with a paid developer certificate yet, so Mac and Windows do
+not know who made it. Only continue if you downloaded it from this page. Each
+release lists SHA-256 checksums to compare.
+
+- **Mac:** open the app once and close the warning. Then go to System Settings,
+  Privacy & Security, and choose **Open Anyway**.
+- **Windows:** choose **More info**, then **Run anyway**.
+
+</details>
+
 ## Quick start
 
-See it run in two minutes. You need [Dart](https://dart.dev/get-dart) 3.8 or
-newer, and no AI model.
+Prefer the command line, or want to see how it recovers? This takes two minutes.
+You need [Dart](https://dart.dev/get-dart) 3.8 or newer, and no AI model.
 
 ```bash
 git clone https://github.com/zamansheikh/smolflock.git
@@ -70,9 +99,10 @@ cd app
 flutter run --release
 ```
 
-Show the code to scan on your computer with `smolflock code --qr`.
+To see the code on your computer, choose **Add another device** in the app's menu, or
+run `smolflock code --qr`.
 
-## Build your flock
+## Build your flock from the command line
 
 **1. Install** on each computer, from the folder you cloned.
 
@@ -175,7 +205,9 @@ SmolFlock is young and moving quickly.
 | Sharing work, recovery, checks and retries | ✅ Ready |
 | Joining by code, finding devices, encryption | ✅ Ready |
 | Summarize, translate, classify, extract | ✅ Ready |
-| macOS, with the built-in Apple model | ✅ Tested |
+| Mac app | ✅ Tested |
+| Windows app | 🧪 Installs and starts in automated tests, needs testers |
+| macOS command line, with the built-in Apple model | ✅ Tested |
 | Linux | ✅ Automated tests |
 | Android app, with a real model | ✅ Tested on a Pixel 6 |
 | llama.cpp server | ✅ Tested |
@@ -184,7 +216,6 @@ SmolFlock is young and moving quickly.
 | Measurements with several phones | ⏳ Next |
 | Android app in stores | ⏳ Planned |
 | iPhone app | ⏳ Planned |
-| Windows | 🧪 Needs testers |
 
 ## Where this is going
 

@@ -1,7 +1,7 @@
-# SmolFlock for Android
+# The SmolFlock app
 
-Lends a phone to your flock: it runs a small model with llama.cpp and does jobs
-for your computers.
+For Android, Mac and Windows. It lends the device to your flock, by running a small
+model with llama.cpp, and it gives your flock work.
 
 ```bash
 flutter run
@@ -16,9 +16,10 @@ download. Its answers mean nothing.
 | `phone.dart` | Battery and heat, and the rules for when to rest |
 | `phone_engine.dart` | Runs the model |
 | `phone_model.dart` | The models, and downloading and checking them |
-| `home_screen.dart`, `welcome_screen.dart` | What you see |
+| `work.dart` | Gives the flock work |
+| `home_screen.dart`, `welcome_screen.dart`, `work_panel.dart` | What you see |
 
-The service that keeps the app running in the background is in
+On Android, the service that keeps the app running in the background is in
 `android/app/src/main/kotlin`.
 
 ## When the phone rests
@@ -27,6 +28,15 @@ The service that keeps the app running in the background is in
   again below 39.5 °C.
 - It is not charging, unless you allow that.
 - The battery is below 30% and it is not charging.
+
+## Installers
+
+```bash
+packaging/macos/build_dmg.sh             # on a Mac
+packaging/windows/build_installer.ps1    # on Windows, with Inno Setup 7
+```
+
+[docs/releasing.md](../docs/releasing.md) explains how a release is made.
 
 ## Add a model
 
