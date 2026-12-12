@@ -7,9 +7,11 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:smolflock/smolflock.dart';
 
+import 'chat.dart';
 import 'flock_bird.dart';
 import 'home_screen.dart';
 import 'lender.dart';
+import 'local_model.dart';
 import 'phone.dart';
 import 'phone_model.dart';
 import 'settings.dart';
@@ -35,7 +37,11 @@ Future<void> main() async {
         phone: Platform.isAndroid ? AndroidPhone() : Computer(),
         settings: settings,
       ),
-      store: ModelStore(Directory(p.join(folder.path, 'models'))),
+      model: LocalModel(
+        settings: settings,
+        store: ModelStore(Directory(p.join(folder.path, 'models'))),
+      ),
+      chats: ChatStore(Directory(p.join(folder.path, 'chats'))),
     ),
   );
 }
@@ -45,13 +51,15 @@ class SmolFlockApp extends StatefulWidget {
     super.key,
     required this.settings,
     required this.lender,
-    required this.store,
+    required this.model,
+    required this.chats,
     this.initialKey,
   });
 
   final Settings settings;
   final Lender lender;
-  final ModelStore store;
+  final LocalModel model;
+  final ChatStore chats;
   final FlockKey? initialKey;
 
   @override
@@ -87,10 +95,12 @@ class _SmolFlockAppState extends State<SmolFlockApp> {
     home: switch (_key) {
       null => WelcomeScreen(phone: widget.lender.phone, onJoin: _join),
       final key => HomeScreen(
+        // A new flock starts with a new connection.
+        key: ValueKey(key.joinCode),
         flockKey: key,
-        settings: widget.settings,
         lender: widget.lender,
-        store: widget.store,
+        model: widget.model,
+        chats: widget.chats,
         onLeave: _leave,
       ),
     },

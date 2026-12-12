@@ -3,7 +3,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smolflock/smolflock.dart';
+import 'package:smolflock_app/chat.dart';
+import 'package:smolflock_app/devices_screen.dart';
 import 'package:smolflock_app/lender.dart';
+import 'package:smolflock_app/local_model.dart';
 import 'package:smolflock_app/main.dart';
 import 'package:smolflock_app/phone_model.dart';
 import 'package:smolflock_app/settings.dart';
@@ -35,7 +38,8 @@ void main() {
       SmolFlockApp(
         settings: settings,
         lender: Lender(phone: phone, settings: settings, announce: false),
-        store: ModelStore(folder),
+        model: LocalModel(settings: settings, store: ModelStore(folder)),
+        chats: ChatStore(Directory('${folder.path}/chats')),
         initialKey: joined ? key : null,
       ),
     );
@@ -46,8 +50,8 @@ void main() {
 
   testWidgets('a phone joins by typing the code', (tester) async {
     await open(tester, joined: false);
-    await tester.scrollUntilVisible(find.text('Type it instead'), 100);
-    await tester.tap(find.text('Type it instead'));
+    await tester.scrollUntilVisible(find.text('Type a join code'), 100);
+    await tester.tap(find.text('Type a join code'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'ABC');
@@ -61,36 +65,57 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
     await tester.pumpAndSettle();
-    expect(find.text('Choose a model to start'), findsOneWidget);
+    expect(find.text('Your own AI'), findsOneWidget);
     expect(settings.joinCode, key.joinCode);
   });
 
-  testWidgets('every part of the home screen fits', (tester) async {
-    await open(tester, joined: true);
-    expect(find.text('Resting'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('jobs so far'), 200);
-    expect(find.text('80%'), findsOneWidget);
-  });
-
-  testWidgets('the models can be seen before a download', (tester) async {
-    await open(tester, joined: true);
-    await tester.scrollUntilVisible(find.text('Choose a model to start'), 100);
-    await tester.tap(find.text('Choose a model to start'));
+  testWidgets('a new user starts without any other device', (tester) async {
+    await open(tester, joined: false);
+    await tester.scrollUntilVisible(find.text('Start'), 100);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Start'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
     await tester.pumpAndSettle();
-    expect(find.text('Choose a model'), findsOneWidget);
+    expect(settings.joinCode, isNotNull);
+    expect(find.text('Your own AI'), findsOneWidget);
+    await tester.ensureVisible(find.text('Choose a model'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose a model'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('533 MB'), findsOneWidget);
   });
 
-  testWidgets('leaving forgets the code', (tester) async {
+  testWidgets('every part of the devices screen fits', (tester) async {
+    await open(tester, joined: true);
+    await tester.tap(find.text('Devices'));
+    await tester.pumpAndSettle();
+    expect(find.text('Resting'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('jobs so far'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(DevicesScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('80%'), findsOneWidget);
+  });
+
+  testWidgets('joining another flock forgets the code', (tester) async {
     await open(tester, joined: true);
     settings.joinCode = key.joinCode;
+    await tester.tap(find.text('Devices'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Leave this flock'));
+    await tester.tap(find.text('Join another flock'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Leave'));
     await tester.pumpAndSettle();
     expect(settings.joinCode, isNull);
-    expect(find.text('Scan the join code'), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
   });
 }

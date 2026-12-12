@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'chat.dart';
 import 'discovery.dart';
 import 'engine.dart';
 import 'flock_key.dart';
@@ -31,6 +32,7 @@ class WorkerServer {
     this.announce = true,
     this.discoveryPort = defaultDiscoveryPort,
     this.canWork,
+    this.isComputer = true,
     this.log,
   }) : id = newDeviceId();
 
@@ -47,6 +49,7 @@ class WorkerServer {
   /// Asked before each job. A phone can refuse while it is hot or not
   /// charging, and the job goes to another device.
   final bool Function()? canWork;
+  final bool isComputer;
   final void Function(String message)? log;
   final String id;
 
@@ -122,6 +125,11 @@ class WorkerServer {
                 'name': name,
                 'engine': engine.name,
                 'slots': slots,
+                'computer': isComputer,
+                if (engine case final ChatEngine e) ...{
+                  'chat': true,
+                  'model_bytes': e.modelBytes,
+                },
               });
             case {
                   'type': 'job',
@@ -153,6 +161,36 @@ class WorkerServer {
                   mine.remove(jobId);
                 }),
               );
+            case {
+                  'type': 'chat',
+                  'id': final String chatId,
+                  'messages': final List<Object?> messages,
+                  'max_tokens': final int maxTokens,
+                  'temperature': final num temperature,
+                  'lease_ms': final int leaseMs,
+                }
+                when welcomed && !mine.containsKey(chatId):
+              if (engine is! ChatEngine ||
+                  _running.length >= slots ||
+                  !(canWork?.call() ?? true)) {
+                await channel.send({'type': 'busy', 'id': chatId});
+                continue;
+              }
+              final cancel = mine[chatId] = CancelToken();
+              _running.add(cancel);
+              final request = ChatRequest(
+                [for (final m in messages) ChatMessage.fromJson(m)],
+                maxTokens: maxTokens.clamp(1, _maxTokens),
+                temperature: temperature.toDouble().clamp(0, 2),
+              );
+              unawaited(
+                _chat(channel, chatId, request, leaseMs, cancel).whenComplete(
+                  () {
+                    _running.remove(cancel);
+                    mine.remove(chatId);
+                  },
+                ),
+              );
             case {'type': 'cancel', 'id': final String jobId}:
               mine[jobId]?.cancel();
           }
@@ -177,37 +215,88 @@ class WorkerServer {
     }
   }
 
+  /// Writes one answer of a conversation and sends it while it grows.
+  Future<void> _chat(
+    SecureChannel channel,
+    String id,
+    ChatRequest request,
+    int leaseMs,
+    CancelToken cancel,
+  ) => _report(channel, id, leaseMs, cancel, 'chat', () async {
+    // Several words per message: one message per word would cost a phone more
+    // than the words are worth.
+    final waiting = StringBuffer();
+    void flush() {
+      if (waiting.isEmpty) return;
+      unawaited(
+        channel.send({'type': 'text', 'id': id, 'text': waiting.toString()}),
+      );
+      waiting.clear();
+    }
+
+    final timer = Timer.periodic(const Duration(milliseconds: 60), (_) {
+      flush();
+    });
+    try {
+      await for (final text in (engine as ChatEngine).chat(
+        request,
+        cancel: cancel,
+      )) {
+        if (cancel.isCancelled) return;
+        waiting.write(text);
+      }
+    } finally {
+      timer.cancel();
+    }
+    if (cancel.isCancelled) return;
+    flush();
+    await channel.send({'type': 'end', 'id': id});
+  });
+
   Future<void> _run(
     SecureChannel channel,
     Job job,
     int seed,
     int leaseMs,
     CancelToken cancel,
+  ) => _report(channel, job.id, leaseMs, cancel, 'job', () async {
+    final answer = await engine.run(job, seed: seed, cancel: cancel);
+    if (cancel.isCancelled) return;
+    await channel.send({
+      'type': 'answer',
+      'id': job.id,
+      'text': answer.text,
+      'tokens': answer.tokens,
+      'ms': answer.elapsed.inMilliseconds,
+    });
+  });
+
+  /// Runs [work] and tells the asker that this device is alive, or why the work
+  /// failed.
+  Future<void> _report(
+    SecureChannel channel,
+    String id,
+    int leaseMs,
+    CancelToken cancel,
+    String what,
+    Future<void> Function() work,
   ) async {
-    log?.call('Working on job ${job.id}');
+    log?.call('Working on $what $id');
     // Tells the asker that this device is still here and still busy.
     final alive = Timer.periodic(
       Duration(milliseconds: max(50, leaseMs ~/ 3)),
-      (_) => unawaited(channel.send({'type': 'alive', 'id': job.id})),
+      (_) => unawaited(channel.send({'type': 'alive', 'id': id})),
     );
     try {
-      final answer = await engine.run(job, seed: seed, cancel: cancel);
-      if (cancel.isCancelled) return;
-      await channel.send({
-        'type': 'answer',
-        'id': job.id,
-        'text': answer.text,
-        'tokens': answer.tokens,
-        'ms': answer.elapsed.inMilliseconds,
-      });
+      await work();
     } catch (e) {
       // Whatever an engine throws, the asker must hear that the job failed.
       if (cancel.isCancelled) return;
-      log?.call('Could not finish job ${job.id}: $e');
+      log?.call('Could not finish $what $id: $e');
       final reason = '$e';
       await channel.send({
         'type': 'failed',
-        'id': job.id,
+        'id': id,
         'reason': reason.substring(0, min(500, reason.length)),
       });
     } finally {

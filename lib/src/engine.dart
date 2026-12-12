@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'chat.dart';
 import 'job.dart';
 
 /// Lets the owner of a job stop it early.
@@ -40,7 +41,7 @@ abstract interface class Engine {
 
 /// Any server that speaks the OpenAI chat API: llama.cpp's `llama-server`,
 /// Ollama, LM Studio and others.
-class OpenAiEngine implements Engine {
+class OpenAiEngine implements ChatEngine {
   OpenAiEngine(this.baseUrl, {this.model = 'default', this.apiKey});
 
   /// Up to and including the version, such as `http://localhost:8080/v1`.
@@ -61,33 +62,16 @@ class OpenAiEngine implements Engine {
     unawaited(cancel.whenCancelled.then((_) => client.close(force: true)));
     final watch = Stopwatch()..start();
     try {
-      final base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
-      final request = await client.postUrl(Uri.parse('$base/chat/completions'));
-      request.headers.contentType = ContentType.json;
-      if (apiKey case final key?) {
-        request.headers.set('authorization', 'Bearer $key');
-      }
-      request.write(
-        jsonEncode({
-          'model': model,
-          'messages': [
-            if (job.system.isNotEmpty)
-              {'role': 'system', 'content': job.system},
-            {'role': 'user', 'content': job.prompt},
-          ],
-          'max_tokens': job.maxTokens,
-          'temperature': job.temperature,
-          'seed': seed,
-        }),
-      );
-      final response = await request.close();
+      final response = await _post(client, {
+        'messages': [
+          if (job.system.isNotEmpty) {'role': 'system', 'content': job.system},
+          {'role': 'user', 'content': job.prompt},
+        ],
+        'max_tokens': job.maxTokens,
+        'temperature': job.temperature,
+        'seed': seed,
+      });
       final body = await utf8.decodeStream(response);
-      if (response.statusCode != 200) {
-        throw EngineException(
-          'The model server answered ${response.statusCode}: '
-          '${body.substring(0, min(200, body.length))}',
-        );
-      }
       if (jsonDecode(body)
           case {
                 'choices': [{'message': {'content': final String text}}, ...],
@@ -115,10 +99,106 @@ class OpenAiEngine implements Engine {
     }
   }
 
+  @override
+  int get modelBytes => 0;
+
+  @override
+  Stream<String> chat(ChatRequest request, {required CancelToken cancel}) =>
+      withoutThinking(_chat(request, cancel));
+
+  Stream<String> _chat(ChatRequest request, CancelToken cancel) async* {
+    final client = HttpClient();
+    unawaited(cancel.whenCancelled.then((_) => client.close(force: true)));
+    try {
+      final response = await _post(client, {
+        'messages': [
+          for (final m in request.messages)
+            {'role': m.role.name, 'content': m.text},
+        ],
+        'max_tokens': request.maxTokens,
+        'temperature': request.temperature,
+        'stream': true,
+      });
+      final lines = response
+          .transform(utf8.decoder)
+          .transform(const LineSplitter());
+      await for (final line in lines) {
+        if (!line.startsWith('data:')) continue;
+        final data = line.substring(5).trim();
+        if (data == '[DONE]') break;
+        if (jsonDecode(data) case {
+          'choices': [{'delta': {'content': final String text}}, ...],
+        }) {
+          yield text;
+        }
+      }
+    } on IOException catch (e) {
+      if (cancel.isCancelled) return;
+      throw EngineException('Cannot reach $baseUrl: $e');
+    } on FormatException {
+      throw EngineException('The model server sent invalid JSON.');
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<HttpClientResponse> _post(
+    HttpClient client,
+    Map<String, Object?> body,
+  ) async {
+    final base = baseUrl.toString().replaceFirst(RegExp(r'/+$'), '');
+    final request = await client.postUrl(Uri.parse('$base/chat/completions'));
+    request.headers.contentType = ContentType.json;
+    if (apiKey case final key?) {
+      request.headers.set('authorization', 'Bearer $key');
+    }
+    request.write(jsonEncode({'model': model, ...body}));
+    final response = await request.close();
+    if (response.statusCode != 200) {
+      final text = await utf8.decodeStream(response);
+      throw EngineException(
+        'The model server answered ${response.statusCode}: '
+        '${text.substring(0, min(200, text.length))}',
+      );
+    }
+    return response;
+  }
+
   /// Reasoning models may include their notes; only the answer is wanted.
   static String _withoutThinking(String text) => text
       .replaceFirst(RegExp(r'^\s*<think>.*?</think>', dotAll: true), '')
       .trim();
+}
+
+/// Drops the notes that a reasoning model writes before its answer, even when
+/// the tags arrive in pieces.
+Stream<String> withoutThinking(Stream<String> text) async* {
+  const open = '<think>', close = '</think>';
+  var held = '';
+  var decided = false;
+  await for (final piece in text) {
+    if (decided) {
+      yield piece;
+      continue;
+    }
+    held += piece;
+    final start = held.trimLeft();
+    if (start.startsWith(open)) {
+      final end = start.indexOf(close);
+      if (end < 0) continue;
+      held = start.substring(end + close.length).trimLeft();
+      // White space may follow in the next pieces; keep dropping it.
+      if (held.isEmpty) {
+        held = '$open$close';
+        continue;
+      }
+    } else if (open.startsWith(start)) {
+      continue; // Too short to tell.
+    }
+    decided = true;
+    yield held;
+  }
+  if (!decided && !held.trimLeft().startsWith(open)) yield held;
 }
 
 /// Runs a program for each job: JSON goes in on stdin, the answer comes out
@@ -174,7 +254,7 @@ class CommandEngine implements Engine {
 
 /// Pretends to be a model, for tests and `smolflock demo`. It waits like a
 /// real model would but the text means nothing.
-class SimulatedEngine implements Engine {
+class SimulatedEngine implements ChatEngine {
   SimulatedEngine({
     this.name = 'simulated',
     this.delay = const Duration(milliseconds: 400),
@@ -203,5 +283,24 @@ class SimulatedEngine implements Engine {
       return Answer('', elapsed: wait);
     }
     return Answer('simulated answer to ${job.id}', tokens: 20, elapsed: wait);
+  }
+
+  @override
+  int get modelBytes => 1;
+
+  @override
+  Stream<String> chat(
+    ChatRequest request, {
+    required CancelToken cancel,
+  }) async* {
+    final question = request.messages.last.text;
+    for (final word in 'A **simulated** answer to: $question'.split(' ')) {
+      await Future.any([
+        Future<void>.delayed(delay ~/ 5),
+        cancel.whenCancelled,
+      ]);
+      if (cancel.isCancelled) return;
+      yield '$word ';
+    }
   }
 }

@@ -1,6 +1,7 @@
 /// Turn the phones and computers you already own into one AI team.
 library;
 
+export 'src/chat.dart';
 export 'src/discovery.dart' show defaultDiscoveryPort;
 export 'src/engine.dart';
 export 'src/flock.dart';

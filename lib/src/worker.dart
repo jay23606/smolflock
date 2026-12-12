@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'chat.dart';
 import 'engine.dart';
 import 'job.dart';
 
@@ -34,14 +35,32 @@ abstract interface class Worker {
   int get slots;
   bool get isConnected;
 
+  /// Whether [chat] works.
+  bool get canChat;
+
+  /// The size of its model file, or 0 if unknown.
+  int get modelBytes;
+  bool get isComputer;
+
   Attempt start(Job job, {required int seed, required Duration lease});
+
+  /// Writes the next answer of a conversation, piece by piece. Cancelling the
+  /// subscription stops the device.
+  Stream<String> chat(ChatRequest request);
 }
 
 /// This device doing its own jobs, with no network in between.
 class LocalWorker implements Worker {
-  LocalWorker(this.engine, {this.name = 'this device', this.slots = 1});
+  LocalWorker(
+    this.engine, {
+    this.name = 'this device',
+    this.slots = 1,
+    this.isComputer = true,
+  });
 
   final Engine engine;
+  @override
+  final bool isComputer;
 
   @override
   String get id => 'local';
@@ -62,5 +81,33 @@ class LocalWorker implements Worker {
       alive: Stream.periodic(lease ~/ 3),
       cancel: cancel.cancel,
     );
+  }
+
+  @override
+  bool get canChat => engine is ChatEngine;
+
+  @override
+  int get modelBytes => switch (engine) {
+    final ChatEngine e => e.modelBytes,
+    _ => 0,
+  };
+
+  @override
+  Stream<String> chat(ChatRequest request) {
+    final cancel = CancelToken();
+    return (engine as ChatEngine)
+        .chat(request, cancel: cancel)
+        .onCancel(cancel.cancel);
+  }
+}
+
+extension on Stream<String> {
+  /// Calls [action] when the listener stops early or the stream ends.
+  Stream<String> onCancel(void Function() action) async* {
+    try {
+      yield* this;
+    } finally {
+      action();
+    }
   }
 }

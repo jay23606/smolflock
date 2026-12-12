@@ -52,6 +52,9 @@ class Lender extends ChangeNotifier {
   bool get isOn => _starting || _server != null;
   int? get port => _server?.boundPort;
 
+  /// How other devices know this one while it is lent.
+  String? get deviceId => _server?.id;
+
   LendingState get state => _starting
       ? LendingState.starting
       : _server == null
@@ -95,6 +98,7 @@ class Lender extends ChangeNotifier {
         port: port,
         announce: announce,
         canWork: () => _restReason == null,
+        isComputer: !phone.isHandheld,
       );
       var server = serverOn(_usualPort);
       try {
@@ -170,7 +174,7 @@ class Lender extends ChangeNotifier {
 }
 
 /// Tells the lender when jobs start and end.
-class _CountingEngine implements Engine {
+class _CountingEngine implements ChatEngine {
   _CountingEngine(this.inner, this.lender);
 
   final Engine inner;
@@ -191,6 +195,27 @@ class _CountingEngine implements Engine {
       final answer = await inner.run(job, seed: seed, cancel: cancel);
       finished = true;
       return answer;
+    } finally {
+      lender._jobEnded(finished: finished);
+    }
+  }
+
+  @override
+  int get modelBytes => switch (inner) {
+    final ChatEngine e => e.modelBytes,
+    _ => 0,
+  };
+
+  @override
+  Stream<String> chat(
+    ChatRequest request, {
+    required CancelToken cancel,
+  }) async* {
+    lender._jobStarted();
+    var finished = false;
+    try {
+      yield* (inner as ChatEngine).chat(request, cancel: cancel);
+      finished = !cancel.isCancelled;
     } finally {
       lender._jobEnded(finished: finished);
     }

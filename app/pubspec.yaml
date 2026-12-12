@@ -1,7 +1,7 @@
 name: smolflock_app
 description: Lend your devices to your SmolFlock, and give it work.
 publish_to: none
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.14.0
@@ -11,6 +11,7 @@ dependencies:
   file_selector: ^1.1.0
   flutter:
     sdk: flutter
+  flutter_markdown_plus: ^1.1.0
   # Native libraries are tied to the exact version, so upgrades are deliberate.
   llamadart: 0.28.0
   llamadart_llama_cpp_flutter: 0.28.0

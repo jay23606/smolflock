@@ -36,8 +36,40 @@ class FakePhone implements Phone {
   Future<void> hearOthers({required bool on}) async {}
 }
 
-class FakeEngine implements DisposableEngine {
+class FakeEngine implements DisposableEngine, ChatEngine {
+  FakeEngine({this.reply = 'Hi', this.hold});
+
+  final String reply;
+
+  /// Keeps an answer open until it completes.
+  final Future<void>? hold;
   bool disposed = false;
+  int busy = 0;
+  int mostBusy = 0;
+  ChatRequest? asked;
+
+  Future<void> _work() async {
+    busy++;
+    if (busy > mostBusy) mostBusy = busy;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    busy--;
+  }
+
+  @override
+  int get modelBytes => 5;
+
+  @override
+  Stream<String> chat(
+    ChatRequest request, {
+    required CancelToken cancel,
+  }) async* {
+    asked = request;
+    await _work();
+    for (final word in reply.split(' ')) {
+      yield '$word ';
+    }
+    await hold;
+  }
 
   @override
   String get name => 'fake';
@@ -47,7 +79,10 @@ class FakeEngine implements DisposableEngine {
     Job job, {
     required int seed,
     required CancelToken cancel,
-  }) async => const Answer('ok');
+  }) async {
+    await _work();
+    return const Answer('ok');
+  }
 
   @override
   Future<void> dispose() async => disposed = true;

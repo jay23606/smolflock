@@ -1,0 +1,120 @@
+import 'dart:async';
+
+import 'engine.dart';
+import 'worker.dart';
+
+enum ChatRole { system, user, assistant }
+
+/// One message of a conversation.
+class ChatMessage {
+  const ChatMessage(this.role, this.text);
+
+  final ChatRole role;
+  final String text;
+
+  Map<String, Object?> toJson() => {'role': role.name, 'text': text};
+
+  /// Throws [FormatException] if [json] is not a message.
+  static ChatMessage fromJson(Object? json) => switch (json) {
+    {'role': final String role, 'text': final String text}
+        when ChatRole.values.asNameMap().containsKey(role) =>
+      ChatMessage(ChatRole.values.byName(role), text),
+    _ => throw const FormatException('Not a chat message.'),
+  };
+}
+
+/// What every conversation starts with. Short, because small models forget long
+/// instructions.
+const chatInstructions =
+    'You are a helpful assistant. Answer in the language of the user. '
+    'Be clear and brief. If you are not sure, say so.';
+
+/// A conversation that waits for its next answer.
+class ChatRequest {
+  const ChatRequest(
+    this.messages, {
+    this.maxTokens = 1024,
+    this.temperature = 0.7,
+  });
+
+  final List<ChatMessage> messages;
+  final int maxTokens;
+  final double temperature;
+}
+
+/// An engine that can hold a conversation.
+abstract interface class ChatEngine implements Engine {
+  /// The size of its model file, or 0 if it does not know.
+  int get modelBytes;
+
+  /// Writes the next answer piece by piece. An engine with a limited memory
+  /// forgets the oldest messages first.
+  Stream<String> chat(ChatRequest request, {required CancelToken cancel});
+}
+
+/// No device could answer.
+class ChatException implements Exception {
+  ChatException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// What happens while an answer is written.
+sealed class ChatEvent {}
+
+/// [worker] starts to answer. If an earlier one had started, it left, and its
+/// text should be forgotten.
+class ChatStarted extends ChatEvent {
+  ChatStarted(this.worker);
+  final Worker worker;
+}
+
+/// The next piece of the answer.
+class ChatText extends ChatEvent {
+  ChatText(this.text);
+  final String text;
+}
+
+/// Sorts devices by how good their answers are likely to be: the biggest model
+/// first. A computer that does not tell the size of its model, such as one with
+/// its own model server, counts as a medium one.
+List<Worker> byStrength(Iterable<Worker> workers) {
+  int strength(Worker w) =>
+      w.modelBytes > 0 ? w.modelBytes : (w.isComputer ? 2000000000 : 1);
+  return [
+    for (final w in workers)
+      if (w.canChat) w,
+  ]..sort((a, b) {
+    final byModel = strength(b).compareTo(strength(a));
+    if (byModel != 0) return byModel;
+    return (b.isComputer ? 1 : 0) - (a.isComputer ? 1 : 0);
+  });
+}
+
+/// Asks the first of [workers], and the next one if it is busy or leaves.
+///
+/// Splitting one answer between devices would make it slower, so one device
+/// writes all of it. Throws [ChatException] if none of them can.
+Stream<ChatEvent> askFlock(ChatRequest request, List<Worker> workers) async* {
+  final problems = <String>[];
+  for (final worker in workers) {
+    yield ChatStarted(worker);
+    try {
+      var empty = true;
+      await for (final text in worker.chat(request)) {
+        if (text.isEmpty) continue;
+        empty = false;
+        yield ChatText(text);
+      }
+      if (!empty) return;
+      problems.add('${worker.name} gave an empty answer');
+    } on Exception catch (e) {
+      problems.add('${worker.name}: $e');
+    }
+  }
+  throw ChatException(
+    problems.isEmpty ? 'No device can answer.' : problems.join('\n'),
+  );
+}

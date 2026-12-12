@@ -34,6 +34,10 @@ class Settings {
   bool get onlyWhileCharging => _values['only_while_charging'] as bool? ?? true;
   set onlyWhileCharging(bool value) => _set('only_while_charging', value);
 
+  /// The name of the device to chat with, or null for the strongest one.
+  String? get chatDevice => _values['chat_device'] as String?;
+  set chatDevice(String? value) => _set('chat_device', value);
+
   int get jobsDone => _values['jobs_done'] as int? ?? 0;
   set jobsDone(int value) => _set('jobs_done', value);
 

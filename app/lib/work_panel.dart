@@ -11,12 +11,12 @@ import 'work.dart';
 
 /// Choose a skill, add text or files, and watch the flock do it.
 class WorkPanel extends StatefulWidget {
-  const WorkPanel({super.key, required this.work, required this.noDevicesHint});
+  const WorkPanel({super.key, required this.work, required this.onNoDevice});
 
   final FlockWork work;
 
-  /// What to do when no device is connected.
-  final String noDevicesHint;
+  /// Shows where to lend or add a device.
+  final VoidCallback onNoDevice;
 
   @override
   State<WorkPanel> createState() => _WorkPanelState();
@@ -48,7 +48,6 @@ class _WorkPanelState extends State<WorkPanel> {
   @override
   void initState() {
     super.initState();
-    unawaited(_work.open());
     unawaited(
       loadSkills().then((skills) {
         if (!mounted) return;
@@ -63,7 +62,6 @@ class _WorkPanelState extends State<WorkPanel> {
 
   @override
   void dispose() {
-    unawaited(_work.close());
     _text.dispose();
     for (final controller in _params.values) {
       controller.dispose();
@@ -90,7 +88,7 @@ class _WorkPanelState extends State<WorkPanel> {
 
   bool get _canRun =>
       _skill != null &&
-      _work.devices.isNotEmpty &&
+      _work.link.devices.isNotEmpty &&
       _inputs.isNotEmpty &&
       _skill!.defaults.keys.every((p) => _params[p]!.text.trim().isNotEmpty);
 
@@ -133,19 +131,13 @@ class _WorkPanelState extends State<WorkPanel> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _work,
+    listenable: Listenable.merge([_work, _work.link]),
     builder: (context, _) {
-      final text = Theme.of(context).textTheme;
       final skill = _skill;
       return ListView(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
         children: [
-          Text(
-            'Give your flock work',
-            style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 12),
-          _Devices(_work.devices, hint: widget.noDevicesHint),
+          _Devices(_work.link.devices, onNone: widget.onNoDevice),
           const SizedBox(height: 22),
           Wrap(
             spacing: 10,
@@ -253,14 +245,24 @@ class _WorkPanelState extends State<WorkPanel> {
 }
 
 class _Devices extends StatelessWidget {
-  const _Devices(this.devices, {required this.hint});
+  const _Devices(this.devices, {required this.onNone});
 
   final List<Worker> devices;
-  final String hint;
+  final VoidCallback onNone;
 
   @override
   Widget build(BuildContext context) => devices.isEmpty
-      ? Text(hint, style: const TextStyle(color: Brand.mist))
+      ? Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'No device is lent to your flock yet.',
+                style: TextStyle(color: Brand.mist),
+              ),
+            ),
+            TextButton(onPressed: onNone, child: const Text('Lend one')),
+          ],
+        )
       : Wrap(
           spacing: 18,
           runSpacing: 6,

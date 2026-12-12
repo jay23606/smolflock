@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'chat.dart';
 import 'discovery.dart';
 import 'flock_key.dart';
 import 'job.dart';
@@ -125,13 +126,15 @@ class Flock {
         // A device with another join code hangs up on our hello.
         throw WrongFlockException();
       }
-      if (messages.current case {
-        'type': 'hello',
-        'id': final String id,
-        'name': final String name,
-        'engine': final String engine,
-        'slots': final int slots,
-      } when slots > 0) {
+      if (messages.current
+          case {
+                'type': 'hello',
+                'id': final String id,
+                'name': final String name,
+                'engine': final String engine,
+                'slots': final int slots,
+              } &&
+              final hello when slots > 0) {
         if (_closed || (_workers[id]?.isConnected ?? false)) return;
         refused.remove(address);
         final worker = RemoteWorker._(
@@ -141,6 +144,13 @@ class Flock {
           name: _printable(name),
           engineName: _printable(engine),
           slots: slots.clamp(1, 64),
+          // Devices with version 0.1 do not send these.
+          canChat: hello['chat'] == true,
+          modelBytes: switch (hello['model_bytes']) {
+            final int bytes when bytes > 0 => bytes,
+            _ => 0,
+          },
+          isComputer: hello['computer'] == true,
         );
         _workers[id] = worker;
         _changes.add(null);
@@ -176,6 +186,9 @@ class RemoteWorker implements Worker {
     required this.name,
     required this.engineName,
     required this.slots,
+    required this.canChat,
+    required this.modelBytes,
+    required this.isComputer,
   });
 
   final SecureChannel _channel;
@@ -188,11 +201,21 @@ class RemoteWorker implements Worker {
   final String engineName;
   @override
   final int slots;
+  @override
+  final bool canChat;
+  @override
+  final int modelBytes;
+  @override
+  final bool isComputer;
+
+  /// A device that stays silent this long has left the conversation.
+  static const _chatLease = Duration(seconds: 8);
 
   bool _connected = true;
   int _next = 0;
   final _waiting =
       <String, ({Completer<Answer> answer, StreamController<void> alive})>{};
+  final _chats = <String, _Chat>{};
 
   @override
   bool get isConnected => _connected;
@@ -231,12 +254,51 @@ class RemoteWorker implements Worker {
     );
   }
 
+  @override
+  Stream<String> chat(ChatRequest request) {
+    final wireId = 'c${++_next}';
+    late final _Chat chat;
+    chat = _Chat(
+      lease: _chatLease,
+      onListen: () {
+        if (!_connected) return chat.fail(WorkerLost());
+        try {
+          _channel.send({
+            'type': 'chat',
+            'id': wireId,
+            'messages': [for (final m in request.messages) m.toJson()],
+            'max_tokens': request.maxTokens,
+            'temperature': request.temperature,
+            'lease_ms': _chatLease.inMilliseconds,
+          }).ignore();
+        } on ArgumentError {
+          return chat.fail(ChatException('the conversation is too long'));
+        }
+        _chats[wireId] = chat;
+      },
+      onEnd: () {
+        if (_chats.remove(wireId) == null) return;
+        _channel.send({'type': 'cancel', 'id': wireId}).ignore();
+      },
+    );
+    return chat.stream;
+  }
+
   Future<void> _listen(StreamIterator<Map<String, Object?>> messages) async {
     try {
       while (await messages.moveNext()) {
         switch (messages.current) {
           case {'type': 'alive', 'id': final String id}:
             _waiting[id]?.alive.add(null);
+            _chats[id]?.renew();
+          case {
+            'type': 'text',
+            'id': final String id,
+            'text': final String text,
+          }:
+            _chats[id]?.add(text);
+          case {'type': 'end', 'id': final String id}:
+            _chats.remove(id)?.finish();
           case {
             'type': 'answer',
             'id': final String id,
@@ -260,8 +322,10 @@ class RemoteWorker implements Worker {
             'reason': final String reason,
           }:
             _waiting.remove(id)?.answer.completeError(Exception(reason));
+            _chats.remove(id)?.fail(ChatException(reason));
           case {'type': 'busy', 'id': final String id}:
             _waiting.remove(id)?.answer.completeError(WorkerBusy());
+            _chats.remove(id)?.fail(WorkerBusy());
         }
       }
     } finally {
@@ -270,6 +334,68 @@ class RemoteWorker implements Worker {
         waiting.answer.completeError(WorkerLost());
       }
       _waiting.clear();
+      final chats = [..._chats.values];
+      _chats.clear();
+      for (final chat in chats) {
+        chat.fail(WorkerLost());
+      }
     }
+  }
+}
+
+/// One answer that another device is writing.
+class _Chat {
+  _Chat({
+    required this.lease,
+    required void Function() onListen,
+    required this.onEnd,
+  }) {
+    _text = StreamController<String>(
+      onListen: () {
+        renew();
+        onListen();
+      },
+      onCancel: _end,
+    );
+  }
+
+  final Duration lease;
+
+  /// Called once, when nobody waits for the answer any more.
+  final void Function() onEnd;
+  late final StreamController<String> _text;
+  Timer? _silence;
+  bool _ended = false;
+
+  Stream<String> get stream => _text.stream;
+
+  void renew() {
+    _silence?.cancel();
+    _silence = Timer(lease, () => fail(WorkerLost()));
+  }
+
+  void add(String text) {
+    if (_ended) return;
+    renew();
+    _text.add(text);
+  }
+
+  void finish() {
+    if (_ended) return;
+    _end();
+    unawaited(_text.close());
+  }
+
+  void fail(Object error) {
+    if (_ended) return;
+    _text.addError(error);
+    finish();
+  }
+
+  void _end() {
+    if (_ended) return;
+    _ended = true;
+    _silence?.cancel();
+    onEnd();
   }
 }

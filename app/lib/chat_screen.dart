@@ -1,0 +1,639 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:smolflock/smolflock.dart';
+
+import 'chat.dart';
+import 'flock_bird.dart';
+import 'link.dart';
+import 'model_setup.dart';
+import 'widgets.dart';
+
+/// A conversation with the flock.
+class ChatScreen extends StatefulWidget {
+  const ChatScreen({
+    super.key,
+    required this.chat,
+    required this.link,
+    required this.setup,
+  });
+
+  final FlockChat chat;
+  final FlockLink link;
+  final ModelSetup setup;
+
+  @override
+  State<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends State<ChatScreen> {
+  final _text = TextEditingController();
+  final _scroll = ScrollController();
+  late final _focus = FocusNode(onKeyEvent: _onKey);
+
+  /// Follow the answer, unless the user has scrolled up to read.
+  bool _follow = true;
+
+  FlockChat get _chat => widget.chat;
+  bool get _handheld => widget.link.lender.phone.isHandheld;
+
+  @override
+  void initState() {
+    super.initState();
+    _chat.addListener(_stayAtEnd);
+    _scroll.addListener(() {
+      final position = _scroll.position;
+      _follow = position.pixels >= position.maxScrollExtent - 60;
+    });
+  }
+
+  @override
+  void dispose() {
+    _chat.removeListener(_stayAtEnd);
+    _text.dispose();
+    _scroll.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _stayAtEnd() {
+    if (!_follow) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _follow && _scroll.hasClients) {
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      }
+    });
+  }
+
+  /// On a computer Enter sends, and Shift+Enter starts a new line.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (_handheld ||
+        event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.enter ||
+        HardwareKeyboard.instance.isShiftPressed ||
+        // Enter also confirms a word in many languages.
+        _text.value.composing.isValid) {
+      return KeyEventResult.ignored;
+    }
+    _send();
+    return KeyEventResult.handled;
+  }
+
+  void _send([String? suggestion]) {
+    final text = suggestion ?? _text.text;
+    if (text.trim().isEmpty || _chat.isWriting || _chat.order.isEmpty) return;
+    _text.clear();
+    _follow = true;
+    unawaited(_chat.send(text));
+  }
+
+  Future<void> _showHistory() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => _History(_chat, onOpened: () => Navigator.pop(context)),
+  );
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_chat, widget.link, widget.setup]),
+    builder: (context, _) => LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 900;
+        return Row(
+          children: [
+            if (wide) ...[
+              SizedBox(width: 260, child: _History(_chat)),
+              const VerticalDivider(width: 1, color: Brand.line),
+            ],
+            Expanded(
+              child: Column(
+                children: [
+                  _bar(showHistory: !wide),
+                  Expanded(
+                    child: _chat.current.turns.isEmpty ? _empty() : _turns(),
+                  ),
+                  _input(),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
+  Widget _bar({required bool showHistory}) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+    child: Row(
+      children: [
+        if (showHistory)
+          IconButton(
+            tooltip: 'All chats',
+            onPressed: _showHistory,
+            icon: const Icon(Icons.menu_rounded),
+          ),
+        Expanded(child: _Partner(_chat)),
+        IconButton(
+          tooltip: 'New chat',
+          onPressed: _chat.current.turns.isEmpty ? null : _chat.startNew,
+          icon: const Icon(Icons.edit_square),
+        ),
+      ],
+    ),
+  );
+
+  Widget _empty() {
+    final canChat = _chat.order.isNotEmpty;
+    final text = Theme.of(context).textTheme;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(
+            children: [
+              FlockBird(size: 92, awake: canChat ? 1 : 0),
+              const SizedBox(height: 24),
+              Text(
+                canChat ? 'What can I do for you?' : 'Your own AI',
+                textAlign: TextAlign.center,
+                style: text.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                canChat
+                    ? 'Private: your words stay on devices you own.'
+                    : 'Download a model once, and chat for free, even without '
+                          'internet.',
+                textAlign: TextAlign.center,
+                style: text.bodyLarge?.copyWith(color: Brand.mist),
+              ),
+              const SizedBox(height: 24),
+              if (canChat)
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final idea in const [
+                      'Explain black holes to a child',
+                      'Write a polite reminder email',
+                      'Plan a simple dinner for four',
+                      'Help me practice English',
+                    ])
+                      ActionChip(
+                        label: Text(idea),
+                        backgroundColor: Brand.card,
+                        side: const BorderSide(color: Brand.line),
+                        padding: const EdgeInsets.all(10),
+                        onPressed: () => _send(idea),
+                      ),
+                  ],
+                )
+              else
+                ModelCard(widget.setup, noun: widget.link.lender.phone.noun),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _turns() {
+    final turns = _chat.current.turns;
+    return SelectionArea(
+      child: ListView.builder(
+        controller: _scroll,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        itemCount: turns.length,
+        itemBuilder: (context, i) => Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              child: turns[i].role == ChatRole.user
+                  ? _Question(turns[i].text)
+                  : _AnswerView(
+                      turns[i],
+                      isWriting: _chat.isWriting && i == turns.length - 1,
+                      onRetry: !_chat.isWriting && i == turns.length - 1
+                          ? _chat.retry
+                          : null,
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _input() {
+    final canChat = _chat.order.isNotEmpty;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+          child: Column(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Brand.card,
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: Brand.line),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _text,
+                        focusNode: _focus,
+                        enabled: canChat,
+                        autofocus: !_handheld,
+                        minLines: 1,
+                        maxLines: 6,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          hintText: canChat
+                              ? 'Ask anything'
+                              : 'Choose a model first',
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.fromLTRB(
+                            20,
+                            16,
+                            8,
+                            16,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: ValueListenableBuilder(
+                        valueListenable: _text,
+                        builder: (context, value, _) => IconButton.filled(
+                          tooltip: _chat.isWriting ? 'Stop' : 'Send',
+                          onPressed: _chat.isWriting
+                              ? _chat.stop
+                              : canChat && value.text.trim().isNotEmpty
+                              ? _send
+                              : null,
+                          icon: Icon(
+                            _chat.isWriting
+                                ? Icons.stop_rounded
+                                : Icons.arrow_upward_rounded,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Small models make mistakes. Check what matters.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Brand.mist, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Who answers, with the possibility to choose.
+class _Partner extends StatelessWidget {
+  const _Partner(this.chat);
+
+  final FlockChat chat;
+
+  @override
+  Widget build(BuildContext context) {
+    final order = chat.order;
+    if (order.isEmpty) return const SizedBox();
+    final chosen = chat.settings.chatDevice;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: PopupMenuButton<String>(
+        tooltip: 'Who answers',
+        onSelected: (name) => chat.choose(name.isEmpty ? null : name),
+        itemBuilder: (_) => [
+          CheckedPopupMenuItem(
+            value: '',
+            checked: chosen == null,
+            child: const Text('Strongest device'),
+          ),
+          for (final worker in chat.partners())
+            CheckedPopupMenuItem(
+              value: worker.name,
+              checked: worker.name == chosen,
+              child: Text('${worker.name} · ${worker.engineName}'),
+            ),
+        ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                order.first.isComputer
+                    ? Icons.computer_rounded
+                    : Icons.smartphone_rounded,
+                size: 18,
+                color: Brand.sky,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text.rich(
+                  TextSpan(
+                    text: order.first.name,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    children: [
+                      TextSpan(
+                        text: '  ${order.first.engineName}',
+                        style: const TextStyle(
+                          color: Brand.mist,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const Icon(Icons.expand_more_rounded, color: Brand.mist),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Question extends StatelessWidget {
+  const _Question(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerRight,
+    child: Container(
+      margin: const EdgeInsets.only(left: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: const BoxDecoration(
+        color: Brand.dusk,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(22),
+          bottomLeft: Radius.circular(22),
+          bottomRight: Radius.circular(22),
+          topRight: Radius.circular(5),
+        ),
+      ),
+      child: Text(text, style: const TextStyle(fontSize: 16, height: 1.45)),
+    ),
+  );
+}
+
+class _AnswerView extends StatelessWidget {
+  const _AnswerView(this.turn, {required this.isWriting, this.onRetry});
+
+  final ChatTurn turn;
+  final bool isWriting;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 2, right: 14),
+        child: FlyingBird(size: 26, flies: isWriting),
+      ),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (turn.text.isEmpty && isWriting)
+              Text(
+                turn.device == null
+                    ? 'Looking for a device'
+                    : '${turn.device} is thinking',
+                style: const TextStyle(color: Brand.mist, fontSize: 16),
+              ),
+            if (turn.text.isNotEmpty) _Markdown(turn.text),
+            if (turn.problem case final problem? when problem != 'Stopped.')
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  problem,
+                  style: const TextStyle(color: Brand.coral),
+                ),
+              )
+            else if (turn.problem != null)
+              const Text('Stopped.', style: TextStyle(color: Brand.mist)),
+            if (!isWriting) _footer(context),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _footer(BuildContext context) => Row(
+    children: [
+      if (turn.device case final device? when turn.text.isNotEmpty)
+        Flexible(
+          child: Text(
+            device,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Brand.mist, fontSize: 12),
+          ),
+        ),
+      if (turn.text.isNotEmpty)
+        IconButton(
+          tooltip: 'Copy',
+          iconSize: 18,
+          color: Brand.mist,
+          onPressed: () => _copy(context, turn.text),
+          icon: const Icon(Icons.copy_rounded),
+        ),
+      if (onRetry != null)
+        IconButton(
+          tooltip: 'Try again',
+          iconSize: 18,
+          color: Brand.mist,
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+    ],
+  );
+}
+
+Future<void> _copy(BuildContext context, String text) async {
+  await Clipboard.setData(ClipboardData(text: text));
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(const SnackBar(content: Text('Copied')));
+}
+
+/// Formatted text from a model.
+///
+/// It never loads anything from the internet: a picture is shown as its
+/// description, and tapping a link only copies it.
+class _Markdown extends StatelessWidget {
+  const _Markdown(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    const body = TextStyle(
+      fontFamily: 'Plus Jakarta Sans',
+      color: Brand.cream,
+      fontSize: 16,
+      height: 1.55,
+    );
+    TextStyle heading(double size) =>
+        body.copyWith(fontSize: size, fontWeight: FontWeight.w800, height: 1.3);
+    const code = TextStyle(
+      fontFamily: 'monospace',
+      fontFamilyFallback: ['Menlo', 'Consolas', 'Courier New'],
+      color: Brand.cream,
+      fontSize: 14,
+      height: 1.5,
+    );
+    return MarkdownBody(
+      data: text,
+      imageBuilder: (uri, title, alt) =>
+          Text(alt ?? '', style: const TextStyle(color: Brand.mist)),
+      onTapLink: (text, href, title) {
+        if (href != null) unawaited(_copy(context, href));
+      },
+      styleSheet: MarkdownStyleSheet(
+        p: body,
+        a: body.copyWith(color: Brand.sky),
+        strong: const TextStyle(fontWeight: FontWeight.w800),
+        em: const TextStyle(fontStyle: FontStyle.italic),
+        del: const TextStyle(decoration: TextDecoration.lineThrough),
+        h1: heading(22),
+        h2: heading(20),
+        h3: heading(18),
+        h4: heading(16),
+        h5: heading(16),
+        h6: heading(16),
+        listBullet: body,
+        code: code.copyWith(backgroundColor: Brand.card),
+        codeblockPadding: const EdgeInsets.all(16),
+        codeblockDecoration: BoxDecoration(
+          color: Brand.night,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Brand.line),
+        ),
+        blockquote: body.copyWith(color: Brand.mist),
+        blockquotePadding: const EdgeInsets.only(left: 14),
+        blockquoteDecoration: const BoxDecoration(
+          border: Border(left: BorderSide(color: Brand.sun, width: 3)),
+        ),
+        tableBorder: TableBorder.all(color: Brand.line),
+        tableBody: body.copyWith(fontSize: 15),
+        tableHead: body.copyWith(fontSize: 15, fontWeight: FontWeight.w800),
+        tableCellsPadding: const EdgeInsets.all(10),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+        horizontalRuleDecoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: Brand.line)),
+        ),
+        blockSpacing: 12,
+      ),
+    );
+  }
+}
+
+class _History extends StatelessWidget {
+  const _History(this.chat, {this.onOpened});
+
+  final FlockChat chat;
+  final VoidCallback? onOpened;
+
+  Future<void> _delete(BuildContext context, Conversation c) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this chat?'),
+        content: Text(c.title, maxLines: 3, overflow: TextOverflow.ellipsis),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (sure ?? false) chat.delete(c);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: chat,
+    builder: (context, _) => ListView(
+      shrinkWrap: onOpened != null,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 20),
+      children: [
+        ListTile(
+          leading: const Icon(Icons.add_rounded, color: Brand.sun),
+          title: const Text('New chat'),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          onTap: () {
+            chat.startNew();
+            onOpened?.call();
+          },
+        ),
+        if (chat.history.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Your chats are kept here, on this device only.',
+              style: TextStyle(color: Brand.mist),
+            ),
+          ),
+        for (final c in chat.history)
+          ListTile(
+            contentPadding: const EdgeInsets.only(left: 16, right: 4),
+            selected: c == chat.current,
+            selectedTileColor: Brand.card,
+            selectedColor: Brand.cream,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            title: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            trailing: IconButton(
+              tooltip: 'Delete',
+              iconSize: 18,
+              color: Brand.mist,
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: () => _delete(context, c),
+            ),
+            onTap: () {
+              chat.open(c);
+              onOpened?.call();
+            },
+          ),
+      ],
+    ),
+  );
+}

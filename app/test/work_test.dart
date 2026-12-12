@@ -4,7 +4,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smolflock/smolflock.dart';
+import 'package:smolflock_app/chat.dart';
 import 'package:smolflock_app/lender.dart';
+import 'package:smolflock_app/link.dart';
+import 'package:smolflock_app/local_model.dart';
 import 'package:smolflock_app/main.dart';
 import 'package:smolflock_app/phone.dart';
 import 'package:smolflock_app/phone_model.dart';
@@ -34,18 +37,26 @@ void main() {
       settings: Settings.load(folder),
       announce: false,
     );
-    final work = FlockWork(flockKey: key, lender: lender, discover: false);
-    await work.open();
-    expect(work.devices, isEmpty);
+    final link = FlockLink(
+      flockKey: key,
+      lender: lender,
+      model: LocalModel(settings: lender.settings, store: ModelStore(folder)),
+      discover: false,
+    );
+    final work = FlockWork(link);
+    await link.open();
+    expect(link.devices, isEmpty);
 
     final joined = Completer<void>();
-    work.addListener(() {
-      if (work.devices.isNotEmpty && !joined.isCompleted) joined.complete();
+    link.addListener(() {
+      if (link.devices.isNotEmpty && !joined.isCompleted) joined.complete();
     });
     (lender.phone as FakePhone).set();
     await lender.start(key, () async => FakeEngine());
     await joined.future.timeout(const Duration(seconds: 3));
-    expect(work.devices.single.name, 'Test phone');
+    expect(link.devices.single.name, 'Test phone');
+    // It is not one of the others.
+    expect(link.others, isEmpty);
 
     final translate = (await loadSkills())[1];
     await work.run(translate, {'letter': 'One.\n\nTwo.'}, {'to': 'French'});
@@ -56,7 +67,7 @@ void main() {
     await work.run(translate, {'letter': 'One.'}, {});
     expect(work.problem, contains('to'));
     await lender.stop();
-    await work.close();
+    await link.close();
   });
 
   for (final size in [const Size(1080, 760), const Size(420, 560)]) {
@@ -75,17 +86,18 @@ void main() {
             settings: settings,
             announce: false,
           ),
-          store: ModelStore(folder),
+          model: LocalModel(settings: settings, store: ModelStore(folder)),
+          chats: ChatStore(folder),
           initialKey: key,
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Devices').first);
+      await tester.pumpAndSettle();
       // A computer has no battery to look after.
-      expect(find.text('Only while charging'), findsNothing);
-      if (size.width < 860) {
-        await tester.tap(find.text('Give your flock work'));
-        await tester.pumpAndSettle();
-      }
+      expect(find.text('Lend only while charging'), findsNothing);
+      await tester.tap(find.text('Work').first);
+      await tester.pumpAndSettle();
       // The skills are read from real files.
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 200)),

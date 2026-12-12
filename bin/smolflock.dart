@@ -20,6 +20,7 @@ Future<void> main(List<String> arguments) async {
         ..addCommand(ServeCommand())
         ..addCommand(DevicesCommand())
         ..addCommand(SkillsCommand())
+        ..addCommand(ChatCommand())
         ..addCommand(RunCommand())
         ..addCommand(DemoCommand());
   try {
@@ -375,6 +376,58 @@ class SkillsCommand extends Command<int> {
       stdout.writeln('${s.name.padRight(12)} ${s.description}');
       if (params.isNotEmpty) stdout.writeln('${' ' * 13}$params');
     }
+    return 0;
+  }
+}
+
+class ChatCommand extends Command<int> {
+  ChatCommand() {
+    _addFlockOptions(this);
+  }
+
+  @override
+  final name = 'chat';
+  @override
+  final description = 'Chat with the strongest device of your flock.';
+
+  @override
+  Future<int> run() async {
+    final flock = Flock(key: await _loadKey(), peers: _peers(this));
+    await flock.open();
+    await Future<void>.delayed(Duration(seconds: _positive(this, 'wait')));
+    final messages = [const ChatMessage(ChatRole.system, chatInstructions)];
+    final lines = stdin.transform(utf8.decoder).transform(const LineSplitter());
+    stderr.writeln('Type a message, or nothing to leave.');
+    stderr.write('> ');
+    await for (final line in lines) {
+      if (line.trim().isEmpty) break;
+      messages.add(ChatMessage(ChatRole.user, line));
+      final answer = StringBuffer();
+      try {
+        final events = askFlock(
+          ChatRequest(messages),
+          byStrength(flock.workers),
+        );
+        await for (final event in events) {
+          switch (event) {
+            case ChatStarted(:final worker):
+              if (answer.isNotEmpty) stdout.writeln();
+              answer.clear();
+              stderr.writeln('[${worker.name}, ${worker.engineName}]');
+            case ChatText(:final text):
+              answer.write(text);
+              stdout.write(text);
+          }
+        }
+        messages.add(ChatMessage(ChatRole.assistant, '$answer'));
+        stdout.writeln();
+      } on ChatException catch (e) {
+        messages.removeLast();
+        stderr.writeln('$e');
+      }
+      stderr.write('> ');
+    }
+    await flock.close();
     return 0;
   }
 }

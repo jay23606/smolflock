@@ -57,9 +57,7 @@ class WelcomeScreen extends StatelessWidget {
                         const FlockBird(size: 132),
                         const SizedBox(height: 36),
                         Text(
-                          handheld
-                              ? 'Your old phone\njust got a new job.'
-                              : 'Your devices,\none AI team.',
+                          'Your own AI.\nFree and private.',
                           style: text.headlineLarge?.copyWith(
                             fontWeight: FontWeight.w800,
                             height: 1.15,
@@ -67,13 +65,9 @@ class WelcomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          handheld
-                              ? 'Lend it to your flock, and it helps your '
-                                    'computers with AI work. Everything stays on '
-                                    'devices you own.'
-                              : 'Give your flock a pile of work, and your phones '
-                                    'and computers do it together. Everything '
-                                    'stays on devices you own.',
+                          'Chat on this ${phone.noun}, even without internet. '
+                          'Add your other phones and computers, and they help '
+                          'each other. Everything stays on devices you own.',
                           style: text.bodyLarge?.copyWith(
                             color: Brand.mist,
                             height: 1.5,
@@ -85,31 +79,21 @@ class WelcomeScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 36),
                       child: Column(
                         children: [
+                          FilledButton(
+                            onPressed: _create,
+                            child: const Text('Start'),
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton(
+                            onPressed: () =>
+                                handheld ? _scan(context) : _type(context),
+                            child: const Text('Join my other devices'),
+                          ),
                           if (handheld) ...[
-                            FilledButton.icon(
-                              onPressed: () => _scan(context),
-                              icon: const Icon(Icons.qr_code_scanner_rounded),
-                              label: const Text('Scan the join code'),
-                            ),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: () => _type(context),
-                              child: const Text('Type it instead'),
-                            ),
                             const SizedBox(height: 8),
                             TextButton(
-                              onPressed: _create,
-                              child: const Text('Start a new flock here'),
-                            ),
-                          ] else ...[
-                            FilledButton(
-                              onPressed: _create,
-                              child: const Text('Start a flock'),
-                            ),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
                               onPressed: () => _type(context),
-                              child: const Text('Join with a code'),
+                              child: const Text('Type a join code'),
                             ),
                           ],
                         ],

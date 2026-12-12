@@ -95,6 +95,18 @@ void main() {
     expect(phone.awake, isFalse);
   });
 
+  test('answers chats for the flock', () async {
+    await lender.start(key, () async => engine);
+    await send(1);
+    final worker = flock!.workers.single;
+    expect(worker.canChat, isTrue);
+    expect(worker.modelBytes, 5);
+    expect(worker.isComputer, isFalse);
+    const question = ChatRequest([ChatMessage(ChatRole.user, 'Hello?')]);
+    expect((await worker.chat(question).join()).trim(), 'Hi');
+    expect(lender.jobsNow, 2);
+  });
+
   test('a model that does not load is explained', () async {
     await lender.start(key, () async => throw EngineException('Out of memory'));
     expect(lender.state, LendingState.off);
