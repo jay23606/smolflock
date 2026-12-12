@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://smolflock.zamansheikh.com">Website</a> ·
   <a href="#download">Download</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
