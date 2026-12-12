@@ -13,7 +13,7 @@ Thank you for helping. Small contributions are welcome, and so are questions.
 
 ```bash
 dart pub get
-dart format .
+dart format bin lib test
 dart analyze
 dart test
 ```
