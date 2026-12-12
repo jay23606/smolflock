@@ -20,6 +20,20 @@ void main() {
     expect(FlockKey.parse('https://example.com'), throwsFormatException);
   });
 
+  test('an invitation can carry a relay', () async {
+    final key = await FlockKey.generate();
+    final relay = Uri.parse('wss://relay.example.com/a?b=c');
+    final invite = await FlockInvite.parse(FlockInvite(key, relay: relay).link);
+    expect(invite.key, key);
+    expect(invite.relay, relay);
+    expect((await FlockInvite.parse(key.joinCode)).relay, isNull);
+    for (final bad in ['ws%3A%2F%2Fx.com', 'http%3A%2F%2Fx', '%', '']) {
+      final read = await FlockInvite.parse('${key.link}?relay=$bad');
+      expect(read.key, key);
+      expect(read.relay, isNull, reason: bad);
+    }
+  });
+
   test('the QR code in the terminal is square', () async {
     final lines = qrText((await FlockKey.generate()).link).split('\n');
     expect(lines.map((l) => l.length).toSet(), hasLength(1));

@@ -13,23 +13,25 @@ class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key, required this.phone, required this.onJoin});
 
   final Phone phone;
-  final void Function(FlockKey key) onJoin;
+  final void Function(FlockInvite invite) onJoin;
 
   Future<void> _scan(BuildContext context) async {
-    final key = await Navigator.of(context)
-        .push<FlockKey>(MaterialPageRoute(builder: (_) => const ScanScreen()));
+    final key = await Navigator.of(
+      context,
+    ).push<FlockInvite>(MaterialPageRoute(builder: (_) => const ScanScreen()));
     if (key != null) onJoin(key);
   }
 
   Future<void> _type(BuildContext context) async {
-    final key = await showDialog<FlockKey>(
+    final key = await showDialog<FlockInvite>(
       context: context,
       builder: (_) => const JoinCodeDialog(),
     );
     if (key != null) onJoin(key);
   }
 
-  Future<void> _create() async => onJoin(await FlockKey.generate());
+  Future<void> _create() async =>
+      onJoin(FlockInvite(await FlockKey.generate()));
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +136,7 @@ class _ScanScreenState extends State<ScanScreen> {
       final text = code.rawValue;
       if (text == null || _done) continue;
       try {
-        final key = await FlockKey.parse(text);
+        final key = await FlockInvite.parse(text);
         if (_done || !mounted) return;
         _done = true;
         Navigator.of(context).pop(key);
@@ -214,7 +216,7 @@ class _JoinCodeDialogState extends State<JoinCodeDialog> {
 
   Future<void> _submit() async {
     try {
-      final key = await FlockKey.parse(_code.text);
+      final key = await FlockInvite.parse(_code.text);
       if (mounted) Navigator.of(context).pop(key);
     } on FormatException catch (e) {
       if (mounted) setState(() => _problem = e.message);

@@ -72,12 +72,13 @@ class ModelSetup extends ChangeNotifier {
   }
 
   /// Lets the user choose a model.
-  Future<void> ask(BuildContext context) async {
+  Future<void> ask(BuildContext context, {required String noun}) async {
     final choice = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _ModelSheet(store: model.store, current: model.chosen),
+      builder: (_) =>
+          _ModelSheet(store: model.store, current: model.chosen, noun: noun),
     );
     if (choice != null) await choose(choice);
   }
@@ -118,7 +119,7 @@ class ModelCard extends StatelessWidget {
                 : 'On this $noun · ${model.chosen!.size}',
           ),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => setup.ask(context),
+          onTap: () => setup.ask(context, noun: noun),
         ),
       );
     },
@@ -173,16 +174,25 @@ class ModelCard extends StatelessWidget {
 }
 
 class _ModelSheet extends StatefulWidget {
-  const _ModelSheet({required this.store, required this.current});
+  const _ModelSheet({
+    required this.store,
+    required this.current,
+    required this.noun,
+  });
 
   final ModelStore store;
   final PhoneModel? current;
+  final String noun;
 
   @override
   State<_ModelSheet> createState() => _ModelSheetState();
 }
 
 class _ModelSheetState extends State<_ModelSheet> {
+  /// The best answers that this kind of device usually has the memory for.
+  String get _recommended =>
+      widget.noun == 'computer' ? 'gemma-4-e2b' : 'qwen3.5-2b';
+
   @override
   Widget build(BuildContext context) => ListView(
     shrinkWrap: true,
@@ -208,7 +218,23 @@ class _ModelSheetState extends State<_ModelSheet> {
               model.name,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
-            subtitle: Text('${model.advice}\n${model.size} · ${model.license}'),
+            subtitle: Text.rich(
+              TextSpan(
+                children: [
+                  if (model.id == _recommended)
+                    TextSpan(
+                      text: 'Recommended for this ${widget.noun}\n',
+                      style: const TextStyle(
+                        color: Brand.sun,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  TextSpan(
+                    text: '${model.advice}\n${model.size} · ${model.license}',
+                  ),
+                ],
+              ),
+            ),
             trailing: !widget.store.has(model)
                 ? const Padding(
                     padding: EdgeInsets.only(right: 10),

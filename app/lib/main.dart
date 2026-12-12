@@ -69,9 +69,11 @@ class SmolFlockApp extends StatefulWidget {
 class _SmolFlockAppState extends State<SmolFlockApp> {
   late FlockKey? _key = widget.initialKey;
 
-  void _join(FlockKey key) {
-    widget.settings.joinCode = key.joinCode;
-    setState(() => _key = key);
+  void _join(FlockInvite invite) {
+    widget.settings
+      ..joinCode = invite.key.joinCode
+      ..relay = invite.relay;
+    setState(() => _key = invite.key);
   }
 
   void _leave() {

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- **Chat**, in the app and with `smolflock chat`. The strongest device answers, and
+  another one takes over if it leaves.
+- **Connect over the internet** through a relay that cannot read anything. Run your own
+  with `smolflock relay`.
+- The app has chat, work and devices, and starts without any other device.
+- Recommends a model for your device.
+- Tells you when a device nearby is in another flock.
+
 ## 0.1.0 (2026-12-12)
 
 First version.

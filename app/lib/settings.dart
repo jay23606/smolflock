@@ -34,6 +34,13 @@ class Settings {
   bool get onlyWhileCharging => _values['only_while_charging'] as bool? ?? true;
   set onlyWhileCharging(bool value) => _set('only_while_charging', value);
 
+  /// The relay for connections over the internet, or null without them.
+  Uri? get relay => switch (_values['relay']) {
+    final String url => Uri.tryParse(url),
+    _ => null,
+  };
+  set relay(Uri? value) => _set('relay', value?.toString());
+
   /// The name of the device to chat with, or null for the strongest one.
   String? get chatDevice => _values['chat_device'] as String?;
   set chatDevice(String? value) => _set('chat_device', value);

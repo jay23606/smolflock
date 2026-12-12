@@ -22,6 +22,8 @@ class FlockLink extends ChangeNotifier {
   final bool discover;
 
   Flock? _flock;
+  RelayClient? _relay;
+  StreamSubscription<void>? _relayChanges;
   int? _ownPort;
   String _name = '';
 
@@ -30,13 +32,45 @@ class FlockLink extends ChangeNotifier {
 
   Flock? get flock => _flock;
 
+  /// The relay for connections over the internet, or null without them.
+  Uri? get relayUrl => lender.settings.relay;
+
+  /// Whether the relay answers.
+  bool get isRelayConnected => _relay?.isConnected ?? false;
+
+  /// Whether somebody nearby uses another flock.
+  bool get strangersNearby => _flock?.strangersNearby ?? false;
+
+  /// What another device needs to join.
+  FlockInvite get invite => FlockInvite(flockKey, relay: relayUrl);
+
+  Future<void> useRelay(Uri? url) async {
+    lender.settings.relay = url;
+    await _connectRelay();
+    _changed();
+  }
+
+  Future<void> _connectRelay() async {
+    final before = _relay;
+    await _relayChanges?.cancel();
+    final url = relayUrl;
+    final relay = _relay = url == null || _flock == null
+        ? null
+        : RelayClient(url, flockKey, id: lender.id);
+    lender.useRelay(relay);
+    await _flock?.useRelay(relay);
+    await before?.close();
+    _relayChanges = relay?.changes.listen((_) => _changed());
+    relay?.open();
+  }
+
   /// All devices that can do jobs, with this one if it is lent.
   List<Worker> get devices => _flock?.workers ?? const [];
 
   /// The other devices.
   List<Worker> get others => [
     for (final device in devices)
-      if (device.id != lender.deviceId) device,
+      if (device.id != lender.id) device,
   ];
 
   /// Everyone to chat with, the strongest first. This device takes part as soon
@@ -67,6 +101,7 @@ class FlockLink extends ChangeNotifier {
       _changed();
     }
     _useOwnDevice();
+    await _connectRelay();
   }
 
   /// What other devices call this one.
@@ -82,6 +117,9 @@ class FlockLink extends ChangeNotifier {
     model.removeListener(_changed);
     final flock = _flock;
     _flock = null;
+    lender.useRelay(null);
+    await _relayChanges?.cancel();
+    await _relay?.close();
     await hearOthers(on: false);
     await flock?.close();
   }

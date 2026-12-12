@@ -27,9 +27,11 @@ class WorkerServer {
     this.discoveryPort = defaultDiscoveryPort,
     this.canWork,
     this.isComputer = true,
-    this.relay,
+    RelayClient? relay,
+    String? id,
     this.log,
-  }) : id = relay?.id ?? newDeviceId();
+  }) : _relay = relay,
+       id = id ?? relay?.id ?? newDeviceId();
 
   final FlockKey key;
   final Engine engine;
@@ -46,14 +48,13 @@ class WorkerServer {
   final bool Function()? canWork;
   final bool isComputer;
 
-  /// Also accepts devices over the internet, if given.
-  final RelayClient? relay;
   final void Function(String message)? log;
   final String id;
 
   static const _maxConnections = 32;
   static const _maxTokens = 8192;
 
+  RelayClient? _relay;
   ServerSocket? _server;
   BeaconSender? _beacon;
   final _pipes = <BytePipe>{};
@@ -67,7 +68,7 @@ class WorkerServer {
       port,
     );
     server.listen((socket) => _accept(SocketPipe(socket)));
-    relay?.serve(_accept);
+    _relay?.serve(_accept);
     if (announce) {
       _beacon = BeaconSender(
         tag: key.tag,
@@ -79,6 +80,15 @@ class WorkerServer {
     }
   }
 
+  /// Also accepts devices over the internet through [relay], which must have the
+  /// same [id], or stops when it is null.
+  void useRelay(RelayClient? relay) {
+    if (_relay == relay) return;
+    _relay?.serve(null);
+    _relay = relay;
+    if (_server != null) relay?.serve(_accept);
+  }
+
   void _accept(BytePipe pipe) {
     if (_pipes.length >= _maxConnections) return pipe.close();
     _pipes.add(pipe);
@@ -88,7 +98,7 @@ class WorkerServer {
   /// Leaves the flock at once. Unfinished jobs go to other devices.
   Future<void> stop() async {
     _beacon?.stop();
-    relay?.serve(null);
+    _relay?.serve(null);
     for (final cancel in [..._running]) {
       cancel.cancel();
     }

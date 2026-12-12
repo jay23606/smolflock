@@ -8,13 +8,20 @@ Each step has to prove something before the next one starts.
 3. **Measurements** ([started](benchmarks.md)): five similar devices against one,
    with the same model. Time, quality and battery. We publish the results whichever
    way they go.
-4. **Is a flock ever smarter, or only faster?** With the same total tokens,
+4. **Chat and internet connections** (0.2, done).
+5. **Website**, and a small server for news and optional crash reports. It will never
+   see chats or files.
+6. **Groups that trust each other**, such as a school or a club.
+7. **Computing power for public projects.** People could lend devices to public work,
+   such as translating free schoolbooks. Private chats never go to strangers. This
+   needs answers to hard questions about cheating and abuse first.
+8. **Is a flock ever smarter, or only faster?** With the same total tokens,
    compare one answer, one answer with tools, and several tries with a checker.
-5. **Tools**: exact helpers such as a calculator, so a model never has to guess a
+9. **Tools**: exact helpers such as a calculator, so a model never has to guess a
    sum.
-6. **iPhone app**: lending while the app is open.
+10. **iPhone app**: lending while the app is open.
 
 ## Not planned
 
-Cryptocurrency or tokens, sharing with strangers, training models, and splitting
-one model across phones. The reasons are in [architecture.md](architecture.md).
+Cryptocurrency or tokens, sending private work to strangers, training models, and
+splitting one model across phones. The reasons are in [architecture.md](architecture.md).

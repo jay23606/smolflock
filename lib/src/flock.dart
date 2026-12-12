@@ -20,10 +20,10 @@ class Flock {
     this.peers = const [],
     this.discover = true,
     this.discoveryPort = defaultDiscoveryPort,
-    this.relay,
+    RelayClient? relay,
     this.relayDelay = const Duration(seconds: 3),
     Worker? local,
-  }) {
+  }) : _relay = relay {
     if (local != null) _workers[local.id] = local;
   }
 
@@ -34,9 +34,10 @@ class Flock {
   final bool discover;
   final int discoveryPort;
 
-  /// Also reaches devices over the internet, if given. Whoever opened it
-  /// closes it.
-  final RelayClient? relay;
+  RelayClient? _relay;
+
+  /// The way to devices on the internet, if there is one.
+  RelayClient? get relay => _relay;
 
   /// The head start of the local network, which is faster than a relay.
   final Duration relayDelay;
@@ -53,6 +54,13 @@ class Flock {
   Timer? _relayTimer;
   StreamSubscription<void>? _relayChanges;
   bool _closed = false;
+
+  DateTime _lastStranger = DateTime(0);
+
+  /// Whether a device of another flock is lent on this network. People often
+  /// start a flock on each device instead of joining the first one.
+  bool get strangersNearby =>
+      DateTime.now().difference(_lastStranger) < const Duration(seconds: 15);
 
   /// Addresses that answered but do not have our join code.
   final refused = <String>{};
@@ -75,9 +83,14 @@ class Flock {
         if (_workers[beacon.id]?.isConnected ?? false) return;
         unawaited(_dial(beacon.address.address, beacon.port, beacon.id));
       });
+      listener.strangers.listen((id) {
+        final news = !strangersNearby;
+        _lastStranger = DateTime.now();
+        if (news && !_closed) _changes.add(null);
+      });
       await listener.start();
     }
-    if (relay case final relay?) _useRelay(relay);
+    if (_relay case final relay?) unawaited(useRelay(relay));
     if (peers.isNotEmpty) {
       void dialAll() {
         for (final peer in peers) {
@@ -90,8 +103,18 @@ class Flock {
     }
   }
 
-  void _useRelay(RelayClient relay) {
+  /// Also reaches devices over the internet through [relay], or stops when it is
+  /// null. Whoever opened it closes it.
+  Future<void> useRelay(RelayClient? relay) async {
+    _relay = relay;
+    _relayTimer?.cancel();
+    _relayTimer = null;
+    final before = _relayChanges;
+    _relayChanges = null;
+    await before?.cancel();
+    if (relay == null || _closed || _relay != relay) return;
     void dialAll() {
+      if (_relay != relay) return;
       for (final id in relay.serving) {
         if (_workers[id]?.isConnected ?? false) continue;
         unawaited(_connect('relay $id', id, () async => relay.dial(id)));

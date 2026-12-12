@@ -20,7 +20,10 @@ Security tab of the GitHub repository.
   answer. It cannot do more than that, because a model in SmolFlock has no access
   to files, programs or the network.
 - **Being noticed.** Others on the network can see that a flock exists and how
-  much data it sends.
+  much data it sends. If you connect over the internet, the relay sees this too, and
+  the internet addresses of your devices.
+- **Someone who uses your unlocked device.** Chats are stored as plain files that only
+  the app can read.
 
 The join code is stored as plain text in `~/.smolflock/flock.key`, readable only
 by your user.

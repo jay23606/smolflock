@@ -13,6 +13,8 @@ The core is one Dart package. The same code runs inside the
 | `scheduler.dart` | Handing out jobs, leases, checks, retries, backups |
 | `skill.dart` | Reading skills, splitting input, checking answers |
 | `engine.dart` | Connecting to a model |
+| `chat.dart` | Conversations, and choosing who answers |
+| `relay.dart` | Connections over the internet, and the relay itself |
 | `qr.dart` | Join codes as QR codes |
 
 ## Two roles
@@ -49,6 +51,14 @@ certain about what it covers.
 
 **Pull, not push.** Self-reported speeds are wrong as soon as a phone gets warm.
 Giving a device its next job when it finishes the last one needs no estimate.
+
+**One device writes a whole chat answer.** Splitting an answer would make it slower and
+not better. The device with the biggest model is asked first, and the next one only if
+it is busy or leaves.
+
+**A relay instead of direct connections over the internet.** Phones are rarely
+reachable from outside. A relay always works, and encryption between the devices means
+nobody has to trust it. It stays off until the user wants it.
 
 ## How a job can end
 

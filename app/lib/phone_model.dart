@@ -38,7 +38,7 @@ const phoneModels = [
   PhoneModel(
     id: 'qwen3.5-0.8b',
     name: 'Qwen3.5 0.8B',
-    advice: 'Small and quick. A good start for any device.',
+    advice: 'Quick, for simple work. Too small for a good chat.',
     bytes: 532517120,
     sha256: 'bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517',
     url: 'https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf',
@@ -47,7 +47,7 @@ const phoneModels = [
   PhoneModel(
     id: 'qwen3.5-2b',
     name: 'Qwen3.5 2B',
-    advice: 'Better answers, slower. For 8 GB of memory or more.',
+    advice: 'A good start for chatting. For 6 GB of memory or more.',
     bytes: 1280835840,
     sha256: 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223',
     url: 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf',

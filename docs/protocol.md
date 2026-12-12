@@ -12,6 +12,7 @@ character. From these bytes, HMAC-SHA256 with a fixed label derives:
 |---|---|
 | `smolflock/1 psk` | Pre-shared key for connections |
 | `smolflock/1 beacon` | First 8 bytes: the public tag of the flock |
+| `smolflock/1 relay` | First 16 bytes: the room on a relay |
 | `smolflock/1 check` | Low 5 bits of the first byte: the check character |
 
 ## Discovery
@@ -59,8 +60,11 @@ JSON objects. Unknown types are ignored.
 
 | Message | From | Fields |
 |---|---|---|
-| `hello` | asker, then worker | worker adds `id`, `name`, `engine`, `slots` |
+| `hello` | asker, then worker | worker adds `id`, `name`, `engine`, `slots`, and since 0.2 `computer`, `chat` and `model_bytes` |
 | `job` | asker | `id`, `system`, `prompt`, `max_tokens`, `temperature`, `seed`, `lease_ms` |
+| `chat` | asker | `id`, `messages` (each with `role` and `text`), `max_tokens`, `temperature`, `lease_ms` |
+| `text` | worker | `id`, `text`: the next piece of a chat answer |
+| `end` | worker | `id`: the chat answer is complete |
 | `alive` | worker | `id`; sent three times per lease |
 | `answer` | worker | `id`, `text`, `tokens` (0 if unknown), `ms` |
 | `failed` | worker | `id`, `reason` |
@@ -69,3 +73,35 @@ JSON objects. Unknown types are ignored.
 
 A worker does nothing for a connection before it has read a valid `hello`. Job
 ids are plain counters, so file names never leave the asker.
+
+## Relay
+
+Devices that cannot reach each other directly meet at a relay. Each opens a WebSocket
+to
+
+```text
+wss://<relay>/v1/<room>/<device id>
+```
+
+The room comes from the join code, as 32 hexadecimal digits, and the device id is 16
+random ones. The relay connects devices in the same room and keeps nothing.
+
+Text frames are JSON. A device says whether it accepts work, and the relay tells
+everyone in the room which devices do:
+
+```json
+{"serving": true}
+{"serving": ["a81b0c..."]}
+```
+
+Binary frames carry connections between two devices: one byte for the type (0 open,
+1 data, 2 close), 8 bytes for the other device, 8 random bytes for the stream, and up
+to 64 KiB of data. The relay replaces the receiver by the sender and passes the frame
+on.
+
+Inside such a stream runs exactly the same [connection](#connection) as on a local
+network, with its handshake and encryption. So the relay, or anyone who learns the
+room, can disturb a connection but not read, change or join it.
+
+**What a relay can see:** the internet addresses of the devices, which of them meet,
+when, and how much they send.

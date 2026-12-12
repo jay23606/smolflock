@@ -90,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => CodeSheet(flockKey: widget.flockKey),
+      builder: (_) => CodeSheet(invite: _link.invite),
     ),
   );
 

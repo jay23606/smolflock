@@ -82,10 +82,14 @@ class BeaconListener {
   final String tag;
   final int discoveryPort;
   final _found = StreamController<Beacon>.broadcast();
+  final _strangers = StreamController<String>.broadcast();
   RawDatagramSocket? _socket;
 
   /// Repeats a device each time it announces itself.
   Stream<Beacon> get found => _found.stream;
+
+  /// The ids of devices that belong to another flock.
+  Stream<String> get strangers => _strangers.stream;
 
   /// Throws [SocketException] if the port cannot be used.
   Future<void> start() async {
@@ -117,8 +121,12 @@ class BeaconListener {
           'tag': final String tag,
           'id': final String id,
           'port': final int port,
-        } when tag == this.tag && port > 0 && port < 65536) {
-          _found.add((id: id, address: datagram.address, port: port));
+        } when port > 0 && port < 65536) {
+          if (tag == this.tag) {
+            _found.add((id: id, address: datagram.address, port: port));
+          } else {
+            _strangers.add(id);
+          }
         }
       } on FormatException {
         // Not ours.
@@ -129,5 +137,6 @@ class BeaconListener {
   Future<void> stop() async {
     _socket?.close();
     await _found.close();
+    await _strangers.close();
   }
 }

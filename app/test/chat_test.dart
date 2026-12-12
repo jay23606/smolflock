@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smolflock/smolflock.dart';
 import 'package:smolflock_app/chat.dart';
+import 'package:smolflock_app/chat_screen.dart';
 import 'package:smolflock_app/lender.dart';
 import 'package:smolflock_app/local_model.dart';
 import 'package:smolflock_app/main.dart';
@@ -177,6 +178,25 @@ void main() {
       await (await model.borrow()).dispose();
       model.dispose();
     });
+  });
+
+  test('formulas become plain text, and money stays money', () {
+    expect(
+      plainFormulas(r'Let $P$ be $100\% - 20\% = 80\%$.'),
+      'Let P be 100% - 20% = 80%.',
+    );
+    expect(
+      plainFormulas(r'$$ \text{Price} = \frac{800}{0.80} \times 1 $$'),
+      'Price = 800/0.80 × 1',
+    );
+    for (final same in [
+      r'It costs $5 and $6 today.',
+      r'From $5 to $10.',
+      r'Run `echo $A$B` now.',
+      '```\necho \$A\$B\n```',
+    ]) {
+      expect(plainFormulas(same), same);
+    }
   });
 
   testWidgets('a person chats, and nothing is loaded from the internet', (

@@ -29,6 +29,16 @@ class Lender extends ChangeNotifier {
 
   static const _usualPort = 47475;
 
+  /// How other devices know this one, on the local network and on a relay.
+  final String id = newDeviceId();
+  RelayClient? _relay;
+
+  /// Also lends this device over the internet, or stops when it is null.
+  void useRelay(RelayClient? relay) {
+    _relay = relay;
+    _server?.useRelay(relay);
+  }
+
   late final StreamSubscription<PhoneStatus?> _statusSubscription;
   WorkerServer? _server;
   DisposableEngine? _engine;
@@ -51,9 +61,6 @@ class Lender extends ChangeNotifier {
 
   bool get isOn => _starting || _server != null;
   int? get port => _server?.boundPort;
-
-  /// How other devices know this one while it is lent.
-  String? get deviceId => _server?.id;
 
   LendingState get state => _starting
       ? LendingState.starting
@@ -99,6 +106,7 @@ class Lender extends ChangeNotifier {
         announce: announce,
         canWork: () => _restReason == null,
         isComputer: !phone.isHandheld,
+        id: id,
       );
       var server = serverOn(_usualPort);
       try {
@@ -112,6 +120,7 @@ class Lender extends ChangeNotifier {
         await server.stop();
         return await engine.dispose();
       }
+      server.useRelay(_relay);
       _engine = engine;
       _server = server;
       _starting = false;

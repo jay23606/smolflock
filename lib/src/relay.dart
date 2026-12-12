@@ -49,6 +49,18 @@ enum RelayFrame {
   ].join();
 }
 
+extension on WebSocket {
+  /// Sends [message], or does nothing if the other side has just left: closing
+  /// is noticed a moment later than it happens.
+  void send(Object message) {
+    try {
+      add(message);
+    } on StateError {
+      // `onDone` follows.
+    }
+  }
+}
+
 /// A random id of 16 hexadecimal digits.
 String newDeviceId() {
   final random = Random.secure();
@@ -122,14 +134,14 @@ class RelayClient {
   }
 
   void _sayWhetherServing() =>
-      _socket?.add(jsonEncode({'serving': _onPipe != null}));
+      _socket?.send(jsonEncode({'serving': _onPipe != null}));
 
   void _send(
     RelayFrame type,
     String device,
     String stream, [
     Uint8List? data,
-  ]) => _socket?.add(type.encode(device, stream, data ?? const []));
+  ]) => _socket?.send(type.encode(device, stream, data ?? const []));
 
   Future<void> _connect() async {
     try {
@@ -396,11 +408,11 @@ class RelayServer {
         final to = room[frame.device];
         if (to == null) {
           if (frame.type != RelayFrame.close) {
-            socket.add(RelayFrame.close.encode(frame.device, frame.stream));
+            socket.send(RelayFrame.close.encode(frame.device, frame.stream));
           }
           return;
         }
-        to.socket.add(frame.type.encode(id, frame.stream, frame.data));
+        to.socket.send(frame.type.encode(id, frame.stream, frame.data));
       },
       onDone: left,
       onError: (_) => left(),
@@ -424,7 +436,7 @@ class RelayServer {
       ],
     });
     for (final device in only == null ? room.values : [only]) {
-      device.socket.add(message);
+      device.socket.send(message);
     }
   }
 }

@@ -486,6 +486,50 @@ Future<void> _copy(BuildContext context, String text) async {
     ..showSnackBar(const SnackBar(content: Text('Copied')));
 }
 
+/// Turns simple LaTeX formulas, which many models write, into plain text.
+///
+/// Amounts of money such as "$5 and $6" stay as they are: a formula has no space
+/// next to its dollar signs.
+String plainFormulas(String text) {
+  String plain(String formula) => formula
+      .replaceAllMapped(
+        RegExp(r'\\d?frac\{([^{}]*)\}\{([^{}]*)\}'),
+        (m) => '${m[1]}/${m[2]}',
+      )
+      .replaceAllMapped(
+        RegExp(r'\\(?:text|mathrm|mathbf)\{([^{}]*)\}'),
+        (m) => m[1]!,
+      )
+      .replaceAll(RegExp(r'\\(times|cdot)\b'), '×')
+      .replaceAll(RegExp(r'\\div\b'), '÷')
+      .replaceAll(RegExp(r'\\approx\b'), '≈')
+      .replaceAll(RegExp(r'\\leq?\b'), '≤')
+      .replaceAll(RegExp(r'\\geq?\b'), '≥')
+      .replaceAll('^2', '²')
+      .replaceAll('^3', '³')
+      .replaceAll(r'\%', '%')
+      .replaceAll(RegExp(r'\\[,;! ]'), ' ')
+      .trim();
+
+  var inCode = false;
+  return text
+      .split('\n')
+      .map((line) {
+        if (line.trimLeft().startsWith('```')) inCode = !inCode;
+        if (inCode || line.contains('`')) return line;
+        return line
+            .replaceAllMapped(
+              RegExp(r'\$\$(.+?)\$\$|\\\[(.+?)\\\]'),
+              (m) => plain(m[1] ?? m[2]!),
+            )
+            .replaceAllMapped(
+              RegExp(r'\$(?=\S)([^$]*[^$\s])\$(?!\d)|\\\((.+?)\\\)'),
+              (m) => plain(m[1] ?? m[2]!),
+            );
+      })
+      .join('\n');
+}
+
 /// Formatted text from a model.
 ///
 /// It never loads anything from the internet: a picture is shown as its
@@ -513,7 +557,7 @@ class _Markdown extends StatelessWidget {
       height: 1.5,
     );
     return MarkdownBody(
-      data: text,
+      data: plainFormulas(text),
       imageBuilder: (uri, title, alt) =>
           Text(alt ?? '', style: const TextStyle(color: Brand.mist)),
       onTapLink: (text, href, title) {

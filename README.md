@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="SmolFlock: your old phones and computers, one AI team." width="100%">
+  <img src="docs/assets/banner.svg" alt="SmolFlock: your phones and computers, one AI team." width="100%">
 </p>
 
 <p align="center">
@@ -18,11 +18,36 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-**SmolFlock turns the devices you already own into one AI team.** Each one runs a
-small open model. Give the flock a big pile of work and it splits it up, shares
-it out, checks every answer and recovers when a device disappears.
+**SmolFlock is AI that belongs to you.** Chat with it, and give it big piles of
+work. It runs on your own phones and computers, and they help each other: your phone
+can ask the stronger computer at home, and carry on alone when you are offline.
 
-No subscription. No data center. Your files stay on your own devices.
+No subscription. No account. No data center. Your words stay on devices you own.
+
+<p align="center">
+  <img src="docs/assets/desktop.png" alt="Chatting with SmolFlock on a computer." width="100%">
+</p>
+
+## Chat
+
+- **Private.** Your questions go to your own devices and nowhere else. Chats are kept
+  on the device where you write them.
+- **Offline.** A phone with a model answers without internet.
+- **Together.** The strongest device answers. If it leaves in the middle of a
+  sentence, the next one takes over.
+
+<p align="center">
+  <img src="docs/assets/app.png" alt="The SmolFlock app on a phone: a new chat, an answer, and the devices." width="100%">
+</p>
+
+Small models are not ChatGPT or Claude. They are good at explaining, writing,
+translating and simple code, and they sometimes state wrong facts with confidence.
+The bigger the model, the better: we recommend Gemma 4 E2B on a computer.
+
+## Work
+
+Give your flock a big pile of work and it splits it up, shares it out, checks every
+answer and recovers when a device disappears.
 
 <p align="center">
   <img src="docs/assets/demo.svg" alt="Replay of a real demo run: 40 jobs on four simulated phones. The fastest phone is unplugged and all 40 jobs still finish." width="100%">
@@ -43,18 +68,14 @@ else. If it still fails, you are told.
 
 ## Download
 
-<p align="center">
-  <img src="docs/assets/desktop.png" alt="The SmolFlock app on a Mac, translating a text together with a phone." width="100%">
-</p>
-
 | | |
 |---|---|
 | **Mac** | [Disk image](https://github.com/zamansheikh/smolflock/releases/latest) for macOS 14 or newer, Apple and Intel |
 | **Windows** | [Installer](https://github.com/zamansheikh/smolflock/releases/latest) for Windows 10 or newer, 64-bit |
 | **Android** | [APK](https://github.com/zamansheikh/smolflock/releases/latest) for Android 7 or newer, 64-bit |
 
-Open the app, choose **Start a flock**, pick a model and you can give it work. Add
-your other devices from the menu.
+Open the app, choose **Start**, pick a model and chat. To connect your other devices,
+choose **Add another device** here and **Join my other devices** there.
 
 <details>
 <summary>Your computer warns you about the app?</summary>
@@ -82,22 +103,19 @@ dart pub get
 dart run smolflock demo
 ```
 
-## Lend your phone
+## Connect your devices
 
-<p align="center">
-  <img src="docs/assets/app.png" alt="The SmolFlock app on a Pixel 6: joining a flock, and working on a job." width="100%">
-</p>
+On the same network, devices find each other by themselves. Under **Devices**, choose
+**Lend this phone** or **Lend this computer**, and the others can use it. A lent phone
+works in the background, rests when it is warm or not charging, and one tap takes it
+back.
 
-Scan a code and your phone joins the flock. It downloads a small open model once,
-then helps whenever it is on a charger. It stops by itself when it gets warm, and
-one tap takes it back.
+**Away from home?** Turn on **Connect over the internet** on each device. They then
+meet at a relay, which passes on encrypted data that it cannot read. You can run your
+own with `smolflock relay`. [How it works](docs/protocol.md#relay).
 
-Get the APK from the [latest release](https://github.com/zamansheikh/smolflock/releases/latest),
-or build the app in [`app/`](app) yourself with
-[Flutter](https://docs.flutter.dev/get-started/install): `flutter run --release`.
-
-To see the code on your computer, choose **Add another device** in the app's menu, or
-run `smolflock code --qr`.
+The app is in [`app/`](app), if you want to build it yourself with
+[Flutter](https://docs.flutter.dev/get-started/install).
 
 ## Build your flock from the command line
 
@@ -143,6 +161,7 @@ smolflock serve --cmd tools/apple-fm/apple-fm
 **4. Put it to work.**
 
 ```bash
+smolflock chat
 smolflock run summarize letters/*.txt --out summaries.jsonl
 smolflock run translate story.txt --param to=French
 smolflock run classify reviews.txt --param labels="positive, negative, neutral"
@@ -188,6 +207,9 @@ devices are similar. Next to a fast computer, one old phone adds little, and
 - Connections are encrypted with X25519 and ChaCha20-Poly1305.
 - A job is only text for a model. It is never run as code.
 - File names stay on your device.
+- Pictures and links in an answer are never loaded.
+- Over the internet, a relay sees that devices meet and how much they send, but not
+  what.
 
 A device that works on a job can read that job, so add only devices you trust. The
 encryption design has not been independently audited yet. Details and limits are in
@@ -199,8 +221,10 @@ SmolFlock is young and moving quickly.
 
 | Part | Status |
 |---|---|
+| Chat, with answers from the strongest device | ✅ Ready |
 | Sharing work, recovery, checks and retries | ✅ Ready |
 | Joining by code, finding devices, encryption | ✅ Ready |
+| Connecting over the internet | 🧪 New, needs testers |
 | Summarize, translate, classify, extract | ✅ Ready |
 | Mac app | ✅ Tested |
 | Windows app | 🧪 Installs and starts in automated tests, needs testers |

@@ -27,14 +27,16 @@ class ChatMessage {
 /// instructions.
 const chatInstructions =
     'You are a helpful assistant. Answer in the language of the user. '
-    'Be clear and brief. If you are not sure, say so.';
+    'Be clear and brief. Write formulas as plain text, not as LaTeX. '
+    'If you do not know a fact, say so instead of guessing.';
 
 /// A conversation that waits for its next answer.
 class ChatRequest {
   const ChatRequest(
     this.messages, {
     this.maxTokens = 1024,
-    this.temperature = 0.7,
+    // Small models start to invent things when this is higher.
+    this.temperature = 0.4,
   });
 
   final List<ChatMessage> messages;

@@ -129,13 +129,13 @@ class Notice extends StatelessWidget {
 
 /// The join code, to scan or to type.
 class CodeSheet extends StatelessWidget {
-  const CodeSheet({super.key, required this.flockKey});
+  const CodeSheet({super.key, required this.invite});
 
-  final FlockKey flockKey;
+  final FlockInvite invite;
 
   @override
   Widget build(BuildContext context) {
-    final modules = qrModules(flockKey.link);
+    final modules = qrModules(invite.link);
     return ListView(
       shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
@@ -145,6 +145,12 @@ class CodeSheet extends StatelessWidget {
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineSmall
               ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Open SmolFlock there, choose "Join my other devices" and scan this.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Brand.mist),
         ),
         const SizedBox(height: 20),
         Center(
@@ -161,7 +167,7 @@ class CodeSheet extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         SelectableText(
-          flockKey.joinCode,
+          invite.key.joinCode,
           textAlign: TextAlign.center,
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
         ),
