@@ -422,10 +422,10 @@ class RunCommand extends Command<int> {
       else
         for (final file in files) file: await File(file).readAsString(),
     };
-    final jobs = {
-      for (final MapEntry(key: source, value: text) in inputs.entries)
-        source: skill.jobsFor(text, source: source, params: params),
-    };
+    // Says what is missing before it looks for devices.
+    for (final text in inputs.values) {
+      skill.jobsFor(text, source: '', params: params);
+    }
 
     final engine = _engineFrom(this);
     final flock = Flock(
@@ -451,67 +451,36 @@ class RunCommand extends Command<int> {
       workers: () => flock.workers,
       changes: flock.changes,
     );
-    void show(RunEvent e) => say('[${e.finished}/${e.total}] ${e.message}');
-    final first = await scheduler.run([
-      ...jobs.values.expand((j) => j),
-    ], onEvent: show);
-    final byJob = {for (final r in first.results) r.job: r};
-
-    // Merge the parts of each document where the skill asks for it.
-    final finishers = <String, Job>{};
-    for (final MapEntry(key: source, value: parts) in jobs.entries) {
-      final answers = [for (final job in parts) byJob[job]!.answer?.text];
-      if (answers.contains(null)) continue;
-      final job = skill.finishJob(
-        answers.nonNulls.toList(),
-        source: source,
-        params: params,
-      );
-      if (job != null) finishers[source] = job;
-    }
-    final second = finishers.isEmpty
-        ? null
-        : await scheduler.run([...finishers.values], onEvent: show);
-    for (final r in second?.results ?? const <JobResult>[]) {
-      byJob[r.job] = r;
-    }
+    final report = await runSkill(
+      skill: skill,
+      inputs: inputs,
+      params: params,
+      scheduler: scheduler,
+      onEvent: (e) => say('[${e.finished}/${e.total}] ${e.message}'),
+    );
     await flock.close();
 
     final out = args.option('out');
     final sink = out == null ? null : File(out).openWrite();
-    var worst = Outcome.passed;
-    for (final MapEntry(key: source, value: parts) in jobs.entries) {
-      final finished = byJob[finishers[source]];
-      final results = [for (final job in parts) byJob[job]!];
-      final used = finished?.answer != null ? [finished!] : results;
-      final text = used.map((r) => r.answer?.text ?? '').join(skill.joinWith);
-      final all = [...results, ?finished];
-      final outcome =
-          Outcome.values[all.fold(0, (w, r) => max(w, r.outcome.index))];
-      if (outcome.index > worst.index) worst = outcome;
+    for (final document in report.documents) {
       if (sink != null) {
         sink.writeln(
           jsonEncode({
-            'source': source,
-            'outcome': outcome.name,
-            'text': text,
-            if (outcome != Outcome.passed)
-              'problems': {
-                for (final r in all)
-                  if (r.outcome != Outcome.passed) r.job.id: r.problems,
-              },
+            'source': document.source,
+            'outcome': document.outcome.name,
+            'text': document.text,
+            if (document.problems.isNotEmpty) 'problems': document.problems,
           }),
         );
       } else {
-        if (jobs.length > 1) stdout.writeln('== $source');
-        stdout.writeln(text);
+        if (inputs.length > 1) stdout.writeln('== ${document.source}');
+        stdout.writeln(document.text);
       }
     }
     await sink?.close();
-    for (final report in [first, ?second]) {
-      if (!quiet) _printReport(report);
-    }
-    return worst == Outcome.failed ? 1 : 0;
+    if (!quiet) report.runs.forEach(_printReport);
+    final failed = report.documents.any((d) => d.outcome == Outcome.failed);
+    return failed ? 1 : 0;
   }
 }
 

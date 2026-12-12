@@ -309,6 +309,64 @@ void main() {
     expect(report.results.first.problems, ['no device was available']);
   });
 
+  test('a run can be cancelled', () async {
+    final engine = _stuck();
+    await serve(engine);
+    final flock = await connect();
+    final cancel = CancelToken();
+    Timer(const Duration(milliseconds: 200), cancel.cancel);
+    final report = await Scheduler(
+      workers: () => flock.workers,
+    ).run(_jobs(3), cancel: cancel);
+    expect(report.count(Outcome.failed), 3);
+    expect(report.results.first.problems, ['cancelled']);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(engine.cancelled, 1);
+  });
+
+  group('runSkill', () {
+    final skill = Skill.parse('''
+name: test
+description: A test.
+prompt: "piece {{input}}"
+split: lines
+finish: "merge {{input}}"
+''');
+    Future<SkillReport> runOn(Engine engine, Map<String, String> inputs) async {
+      final worker = LocalWorker(engine);
+      return runSkill(
+        skill: skill,
+        inputs: inputs,
+        scheduler: Scheduler(workers: () => [worker]),
+      );
+    }
+
+    test('merges the pieces of each input, in order', () async {
+      final report = await runOn(
+        FakeEngine((job, _) async => '<${job.prompt}>'),
+        {'a': 'one\ntwo', 'b': 'three'},
+      );
+      expect(
+        {for (final d in report.documents) d.source: d.text},
+        {'a': '<merge <piece one>\n<piece two>>', 'b': '<piece three>'},
+      );
+      expect(report.runs, hasLength(2));
+    });
+
+    test('does not hide a missing piece behind a merged text', () async {
+      final report = await runOn(
+        FakeEngine(
+          (job, _) async =>
+              job.prompt.contains('two') ? throw StateError('broken') : 'fine',
+        ),
+        {'a': 'one\ntwo'},
+      );
+      expect(report.documents.single.outcome, Outcome.failed);
+      expect(report.documents.single.text, 'fine\n');
+      expect(report.documents.single.problems.keys, ['a:2']);
+    });
+  });
+
   test('works alone with a local model', () async {
     final flock = await connect(local: LocalWorker(_good()));
     expect((await run(flock, _jobs(3))).count(Outcome.passed), 3);

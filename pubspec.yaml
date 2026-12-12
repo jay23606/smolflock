@@ -22,3 +22,11 @@ dev_dependencies:
 
 executables:
   smolflock:
+
+# Lets the app ship the same skills as the command line.
+flutter:
+  assets:
+    - skills/classify/
+    - skills/extract/
+    - skills/summarize/
+    - skills/translate/

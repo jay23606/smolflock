@@ -75,6 +75,10 @@ class Flock {
     }
   }
 
+  /// Connects to a device at a known address, once.
+  Future<void> connectTo(String host, int port) async =>
+      unawaited(_dial(host, port, null));
+
   /// Waits until [count] devices are connected or [timeout] has passed.
   Future<void> waitForWorkers(int count, Duration timeout) async {
     if (workers.length >= count) return;

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:math';
 
+import 'engine.dart';
 import 'job.dart';
 import 'worker.dart';
 
@@ -126,10 +127,12 @@ class Scheduler {
   final Stream<void> changes;
   final SchedulerOptions options;
 
+  /// Does all [jobs]. After [cancel], the unfinished ones count as failed.
   Future<RunReport> run(
     List<Job> jobs, {
     void Function(RunEvent event)? onEvent,
-  }) => _Run(this, jobs, onEvent).start();
+    CancelToken? cancel,
+  }) => _Run(this, jobs, onEvent).start(cancel);
 }
 
 class _Task {
@@ -188,8 +191,9 @@ class _Run {
   int _retries = 0;
   int _backups = 0;
 
-  Future<RunReport> start() async {
+  Future<RunReport> start(CancelToken? cancel) async {
     _queue.addAll(tasks);
+    unawaited(cancel?.whenCancelled.then((_) => _giveUp('cancelled')));
     final subscription = scheduler.changes.listen((_) => _handOut());
     final ticker = Timer.periodic(
       const Duration(milliseconds: 100),
@@ -214,19 +218,9 @@ class _Run {
     if (_tries.isEmpty &&
         !recovering &&
         _stalled.elapsed >= options.noWorkersTimeout) {
-      for (final task in tasks) {
-        if (task.result != null) continue;
-        if (task.lastAnswer != null) {
-          _settle(task, Outcome.flagged);
-          continue;
-        }
-        task.problems = [
-          ...task.problems,
-          workers.isEmpty ? 'no device was available' : 'every device was busy',
-        ];
-        _settle(task, Outcome.failed);
-      }
-      _finishIfDone();
+      _giveUp(
+        workers.isEmpty ? 'no device was available' : 'every device was busy',
+      );
       return;
     }
 
@@ -247,6 +241,16 @@ class _Run {
         progress = true;
       }
     }
+  }
+
+  /// Ends the run with whatever there is.
+  void _giveUp(String reason) {
+    for (final task in tasks) {
+      if (task.result != null) continue;
+      if (task.lastAnswer == null) task.problems = [...task.problems, reason];
+      _settle(task, task.lastAnswer == null ? Outcome.failed : Outcome.flagged);
+    }
+    _finishIfDone();
   }
 
   _Task? _nextFor(Worker worker, List<Worker> workers) {

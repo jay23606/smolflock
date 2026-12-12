@@ -10,5 +10,6 @@ export 'src/qr.dart';
 export 'src/scheduler.dart';
 export 'src/secure_channel.dart' show WrongFlockException;
 export 'src/skill.dart';
+export 'src/skill_run.dart';
 export 'src/worker.dart';
 export 'src/worker_server.dart';
