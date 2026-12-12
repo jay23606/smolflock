@@ -6,6 +6,9 @@
 3. Try them on a real Mac and a real Windows PC.
 4. Merge, then push a tag such as `v0.1.0`. GitHub builds again and makes a **draft**
    release with the files and their checksums. Nobody sees it until you publish it.
+5. Build the Android app on the computer that has the release key, with
+   `app/packaging/android/build_apk.sh`, and add it to the draft. Raise the number after
+   the `+` in the version of `app/pubspec.yaml` each time, or phones refuse the update.
 
 ## Signing
 
@@ -17,4 +20,7 @@ Without a certificate, Mac and Windows warn people before the first start.
 - **Windows:** needs a code signing certificate or a signing service. The installer
   script does not sign yet.
 
-Never put a certificate or its password into this repository.
+- **Android:** every release must be signed with the same key. The script stops if the
+  key is another one. GitHub does not have the key.
+
+Never put a key, a certificate or its password into this repository.

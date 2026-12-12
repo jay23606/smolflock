@@ -34,6 +34,7 @@ On Android, the service that keeps the app running in the background is in
 ```bash
 packaging/macos/build_dmg.sh             # on a Mac
 packaging/windows/build_installer.ps1    # on Windows, with Inno Setup 7
+packaging/android/build_apk.sh           # with the release key
 ```
 
 [docs/releasing.md](../docs/releasing.md) explains how a release is made.

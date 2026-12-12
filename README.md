@@ -51,7 +51,7 @@ else. If it still fails, you are told.
 |---|---|
 | **Mac** | [Disk image](https://github.com/zamansheikh/smolflock/releases/latest) for macOS 14 or newer, Apple and Intel |
 | **Windows** | [Installer](https://github.com/zamansheikh/smolflock/releases/latest) for Windows 10 or newer, 64-bit |
-| **Android** | Not in stores yet, see [Lend your phone](#lend-your-phone) |
+| **Android** | [APK](https://github.com/zamansheikh/smolflock/releases/latest) for Android 7 or newer, 64-bit |
 
 Open the app, choose **Start a flock**, pick a model and you can give it work. Add
 your other devices from the menu.
@@ -59,13 +59,14 @@ your other devices from the menu.
 <details>
 <summary>Your computer warns you about the app?</summary>
 
-SmolFlock is not signed with a paid developer certificate yet, so Mac and Windows do
+SmolFlock has no paid developer certificate and is not in a store yet, so your device does
 not know who made it. Only continue if you downloaded it from this page. Each
 release lists SHA-256 checksums to compare.
 
 - **Mac:** open the app once and close the warning. Then go to System Settings,
   Privacy & Security, and choose **Open Anyway**.
 - **Windows:** choose **More info**, then **Run anyway**.
+- **Android:** allow your browser to install apps when the phone asks.
 
 </details>
 
@@ -91,13 +92,9 @@ Scan a code and your phone joins the flock. It downloads a small open model once
 then helps whenever it is on a charger. It stops by itself when it gets warm, and
 one tap takes it back.
 
-The app is in [`app/`](app). There is no store release yet, so for now you build it
-with [Flutter](https://docs.flutter.dev/get-started/install):
-
-```bash
-cd app
-flutter run --release
-```
+Get the APK from the [latest release](https://github.com/zamansheikh/smolflock/releases/latest),
+or build the app in [`app/`](app) yourself with
+[Flutter](https://docs.flutter.dev/get-started/install): `flutter run --release`.
 
 To see the code on your computer, choose **Add another device** in the app's menu, or
 run `smolflock code --qr`.
