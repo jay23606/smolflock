@@ -214,6 +214,19 @@ void main() {
     await expectLater(join(), throwsA(isA<WebSocketException>()));
     await first.close();
     await second.close();
+
+    final full = RelayServer(address: '127.0.0.1', port: 0, maxDevices: 1);
+    await full.start();
+    cleanUp.add(full.stop);
+    Future<WebSocket> other() async => WebSocket.connect(
+      'ws://127.0.0.1:${full.boundPort}'
+      '/v1/${(await FlockKey.generate()).room}/${newDeviceId()}',
+    );
+    final only = await other();
+    await expectLater(other(), throwsA(isA<WebSocketException>()));
+    await only.close();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await (await other()).close();
   });
 
   test('a device that floods the relay is cut off', () async {

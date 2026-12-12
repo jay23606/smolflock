@@ -111,8 +111,9 @@ works in the background, rests when it is warm or not charging, and one tap take
 back.
 
 **Away from home?** Turn on **Connect over the internet** on each device. They then
-meet at a relay, which passes on encrypted data that it cannot read. You can run your
-own with `smolflock relay`. [How it works](docs/protocol.md#relay).
+meet at a relay, which passes on encrypted data that it cannot read. We run one for
+everyone, and you can run your own with `smolflock relay`.
+[How it works](docs/protocol.md#relay) · [Run a relay](docs/relay.md).
 
 The app is in [`app/`](app), if you want to build it yourself with
 [Flutter](https://docs.flutter.dev/get-started/install).
@@ -224,7 +225,7 @@ SmolFlock is young and moving quickly.
 | Chat, with answers from the strongest device | ✅ Ready |
 | Sharing work, recovery, checks and retries | ✅ Ready |
 | Joining by code, finding devices, encryption | ✅ Ready |
-| Connecting over the internet | 🧪 New, needs testers |
+| Connecting over the internet | ✅ Tested, new |
 | Summarize, translate, classify, extract | ✅ Ready |
 | Mac app | ✅ Tested |
 | Windows app | 🧪 Installs and starts in automated tests, needs testers |

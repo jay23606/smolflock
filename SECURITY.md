@@ -25,6 +25,10 @@ Security tab of the GitHub repository.
 - **Someone who uses your unlocked device.** Chats are stored as plain files that only
   the app can read.
 
+The relay we run, `smolflock.zamansheikh.com`, is the one in this repository. It writes
+down no addresses and no content. It sits behind Cloudflare, which can see the same as
+a relay: who connects, when, and how much.
+
 The join code is stored as plain text in `~/.smolflock/flock.key`, readable only
 by your user.
 

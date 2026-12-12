@@ -198,7 +198,10 @@ class _Internet extends StatelessWidget {
   final FlockLink link;
 
   /// Where the devices meet if the user does not run a relay.
-  static const _usualRelay = String.fromEnvironment('SMOLFLOCK_RELAY');
+  static const _usualRelay = String.fromEnvironment(
+    'SMOLFLOCK_RELAY',
+    defaultValue: 'wss://smolflock.zamansheikh.com',
+  );
 
   Future<void> _turn(BuildContext context, bool on) async {
     if (!on) return link.useRelay(null);

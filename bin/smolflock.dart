@@ -301,6 +301,11 @@ class RelayCommand extends Command<int> {
         help: 'The address to listen on.',
         defaultsTo: '0.0.0.0',
       )
+      ..addOption(
+        'max-devices',
+        help: 'How many devices may be connected at the same time.',
+        defaultsTo: '1000',
+      )
       ..addFlag(
         'behind-proxy',
         negatable: false,
@@ -321,11 +326,21 @@ class RelayCommand extends Command<int> {
     final relay = RelayServer(
       address: argResults!.option('address')!,
       port: _positive(this, 'port'),
+      maxDevices: _positive(this, 'max-devices'),
       trustProxy: argResults!.flag('behind-proxy'),
     );
     await relay.start();
     stdout.writeln('Relay on port ${relay.boundPort}. Press Ctrl+C to stop.');
-    await ProcessSignal.sigint.watch().first;
+    // Only how many, never who.
+    final report = Timer.periodic(const Duration(hours: 1), (_) {
+      stdout.writeln('${relay.devices} devices in ${relay.rooms} flocks');
+    });
+    await Future.any([
+      ProcessSignal.sigint.watch().first,
+      // How a server stops its services.
+      if (!Platform.isWindows) ProcessSignal.sigterm.watch().first,
+    ]);
+    report.cancel();
     await relay.stop();
     return 0;
   }

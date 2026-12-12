@@ -283,6 +283,7 @@ class RelayServer {
   RelayServer({
     this.address = '0.0.0.0',
     this.port = 47480,
+    this.maxDevices = 1000,
     this.maxDevicesPerRoom = 32,
     this.maxConnectionsPerAddress = 64,
     this.bytesPerSecond = 2 * 1024 * 1024,
@@ -291,6 +292,10 @@ class RelayServer {
 
   final String address;
   final int port;
+
+  /// For all flocks together, so that a relay cannot crowd out whatever else
+  /// runs on the same server.
+  final int maxDevices;
   final int maxDevicesPerRoom;
   final int maxConnectionsPerAddress;
 
@@ -353,6 +358,9 @@ class RelayServer {
             !known.containsKey(id) &&
             known.length >= maxDevicesPerRoom)) {
       return refuse(HttpStatus.tooManyRequests, 'Too many connections\n');
+    }
+    if (devices >= maxDevices) {
+      return refuse(HttpStatus.serviceUnavailable, 'This relay is full\n');
     }
     _perAddress[from] = (_perAddress[from] ?? 0) + 1;
     final WebSocket socket;
