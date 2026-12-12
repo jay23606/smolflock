@@ -1,6 +1,7 @@
 # Making a release
 
-1. Set the version in `pubspec.yaml`, `app/pubspec.yaml` and `CHANGELOG.md`.
+1. Set the version in `pubspec.yaml`, `app/pubspec.yaml`, `CHANGELOG.md` and the download
+   links in `website/index.html`. A test fails if the website offers another version.
 2. Push a branch named `release/<version>`. GitHub builds the installers, installs
    and starts the Windows one, and keeps both for you to download from the run.
 3. Try them on a real Mac and a real Windows PC.
@@ -9,6 +10,8 @@
 5. Build the Android app on the computer that has the release key, with
    `app/packaging/android/build_apk.sh`, and add it to the draft. Raise the number after
    the `+` in the version of `app/pubspec.yaml` each time, or phones refuse the update.
+6. After you have published the release, run `deploy/website.sh`, so that the website
+   offers it.
 
 ## Signing
 

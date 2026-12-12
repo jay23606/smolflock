@@ -1,0 +1,47 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
+
+void main() {
+  final page = File('website/index.html').readAsStringSync();
+
+  test('offers the current version', () {
+    final version =
+        (loadYaml(File('pubspec.yaml').readAsStringSync())
+            as YamlMap)['version'];
+    final offered = {
+      for (final m in RegExp(r'download/v([0-9.]+)/').allMatches(page)) m[1],
+    };
+    expect(offered, {version});
+    for (final file in [
+      'SmolFlock-$version.dmg',
+      'SmolFlock-$version-Setup.exe',
+      'SmolFlock-$version-android.apk',
+    ]) {
+      expect(page, contains('/$file"'));
+    }
+  });
+
+  test('loads nothing from anywhere else', () {
+    final style = File('website/style.css').readAsStringSync();
+    final script = File('website/main.js').readAsStringSync();
+    final loaded = [
+      for (final m in RegExp(
+        r'<(?:img|script|link)[^>]*?(?:src|href)="([^"]+)"',
+      ).allMatches(page))
+        if (!m[0]!.contains('rel="canonical"')) m[1]!,
+      for (final m in RegExp(r'srcset="([^"]+)"').allMatches(page))
+        for (final part in m[1]!.split(',')) part.trim().split(' ').first,
+      for (final m in RegExp(r'url\("([^"]+)"\)').allMatches(style)) m[1]!,
+    ];
+    expect(loaded, isNotEmpty);
+    for (final path in loaded) {
+      expect(path, startsWith('/'), reason: path);
+      expect(File('website$path').existsSync(), isTrue, reason: path);
+    }
+    for (final word in ['fetch(', 'XMLHttpRequest', 'sendBeacon', 'cookie']) {
+      expect(script, isNot(contains(word)));
+    }
+  });
+}
