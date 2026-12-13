@@ -7,6 +7,8 @@ import 'flock_bird.dart';
 import 'lender.dart';
 import 'link.dart';
 import 'model_setup.dart';
+import 'update_view.dart';
+import 'updates.dart';
 import 'widgets.dart';
 
 /// Lends this device and shows the others.
@@ -15,11 +17,13 @@ class DevicesScreen extends StatelessWidget {
     super.key,
     required this.link,
     required this.setup,
+    required this.updates,
     required this.onAdd,
   });
 
   final FlockLink link;
   final ModelSetup setup;
+  final Updates updates;
 
   /// Shows the code for another device.
   final VoidCallback onAdd;
@@ -121,6 +125,8 @@ class DevicesScreen extends StatelessWidget {
               ),
             ),
           ],
+          const SizedBox(height: 12),
+          UpdateCard(updates),
         ],
       );
     },

@@ -15,6 +15,7 @@ import 'local_model.dart';
 import 'phone.dart';
 import 'phone_model.dart';
 import 'settings.dart';
+import 'updates.dart';
 import 'welcome_screen.dart';
 
 Future<void> main() async {
@@ -42,6 +43,7 @@ Future<void> main() async {
         store: ModelStore(Directory(p.join(folder.path, 'models'))),
       ),
       chats: ChatStore(Directory(p.join(folder.path, 'chats'))),
+      updates: Updates(settings: settings)..start(),
     ),
   );
 }
@@ -53,6 +55,7 @@ class SmolFlockApp extends StatefulWidget {
     required this.lender,
     required this.model,
     required this.chats,
+    required this.updates,
     this.initialKey,
   });
 
@@ -60,6 +63,7 @@ class SmolFlockApp extends StatefulWidget {
   final Lender lender;
   final LocalModel model;
   final ChatStore chats;
+  final Updates updates;
   final FlockKey? initialKey;
 
   @override
@@ -103,6 +107,7 @@ class _SmolFlockAppState extends State<SmolFlockApp> {
         lender: widget.lender,
         model: widget.model,
         chats: widget.chats,
+        updates: widget.updates,
         onLeave: _leave,
       ),
     },

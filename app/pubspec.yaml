@@ -1,7 +1,7 @@
 name: smolflock_app
 description: Lend your devices to your SmolFlock, and give it work.
 publish_to: none
-version: 0.2.0+2
+version: 0.3.0+3
 
 environment:
   sdk: ^3.14.0
@@ -23,6 +23,7 @@ dependencies:
     path: ..
 
 dev_dependencies:
+  cryptography: ^2.9.0
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter

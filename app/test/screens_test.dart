@@ -10,6 +10,7 @@ import 'package:smolflock_app/local_model.dart';
 import 'package:smolflock_app/main.dart';
 import 'package:smolflock_app/phone_model.dart';
 import 'package:smolflock_app/settings.dart';
+import 'package:smolflock_app/updates.dart';
 
 import 'fakes.dart';
 
@@ -40,6 +41,7 @@ void main() {
         lender: Lender(phone: phone, settings: settings, announce: false),
         model: LocalModel(settings: settings, store: ModelStore(folder)),
         chats: ChatStore(Directory('${folder.path}/chats')),
+        updates: Updates(settings: settings),
         initialKey: joined ? key : null,
       ),
     );

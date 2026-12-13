@@ -11,6 +11,8 @@ import 'lender.dart';
 import 'link.dart';
 import 'local_model.dart';
 import 'model_setup.dart';
+import 'update_view.dart';
+import 'updates.dart';
 import 'widgets.dart';
 import 'work.dart';
 import 'work_panel.dart';
@@ -23,6 +25,7 @@ class HomeScreen extends StatefulWidget {
     required this.lender,
     required this.model,
     required this.chats,
+    required this.updates,
     required this.onLeave,
   });
 
@@ -30,6 +33,7 @@ class HomeScreen extends StatefulWidget {
   final Lender lender;
   final LocalModel model;
   final ChatStore chats;
+  final Updates updates;
   final VoidCallback onLeave;
 
   @override
@@ -55,13 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
     settings: widget.lender.settings,
     partners: () => _link.partners,
   );
-  late final _setup = ModelSetup(
-    widget.model,
-    beforeChange: () async {
-      _chat.stop();
-      await widget.lender.stop();
-    },
-  );
+  late final _setup = ModelSetup(widget.model, beforeChange: _stopWork);
   late final AppLifecycleListener _lifecycle;
   int _tab = 0;
 
@@ -83,6 +81,11 @@ class _HomeScreenState extends State<HomeScreen> {
     _work.dispose();
     unawaited(_link.close().whenComplete(_link.dispose));
     super.dispose();
+  }
+
+  Future<void> _stopWork() async {
+    _chat.stop();
+    await widget.lender.stop();
   }
 
   void _showCode() => unawaited(
@@ -123,17 +126,28 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final wide = box.maxWidth >= 720;
-      final pages = IndexedStack(
+      final tabs = IndexedStack(
         index: _tab,
         children: [
           ChatScreen(chat: _chat, link: _link, setup: _setup),
           _page('Work', WorkPanel(work: _work, onNoDevice: () => _go(2)), 720),
           _page(
             'Devices',
-            DevicesScreen(link: _link, setup: _setup, onAdd: _showCode),
+            DevicesScreen(
+              link: _link,
+              setup: _setup,
+              updates: widget.updates,
+              onAdd: _showCode,
+            ),
             520,
             menu: true,
           ),
+        ],
+      );
+      final pages = Column(
+        children: [
+          UpdateBanner(widget.updates, prepare: _stopWork),
+          Expanded(child: tabs),
         ],
       );
       return Scaffold(
