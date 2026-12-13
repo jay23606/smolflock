@@ -2,11 +2,13 @@
 
 1. Set the version in `pubspec.yaml`, `app/pubspec.yaml`, `CHANGELOG.md` and the download
    links in `website/index.html`. A test fails if the website offers another version.
-2. Push a branch named `release/<version>`. GitHub builds the installers, installs
-   and starts the Windows one, and keeps both for you to download from the run.
-3. Try them on a real Mac and a real Windows PC.
-4. Merge, then push a tag such as `v0.1.0`. GitHub builds again and makes a **draft**
-   release with the files and their checksums. Nobody sees it until you publish it.
+2. Run all tests on your own computer. GitHub's machines are for what we cannot try here.
+3. Push a tag such as `v0.1.0`. GitHub builds the installers, installs and updates the
+   Windows one, and makes a **draft** release with the files and their checksums. Nobody
+   sees it until you publish it. To get installers without a release, start the workflow
+   "Installers" by hand.
+4. Try the files of the draft on a real Mac and a real Windows PC. If something is wrong,
+   delete the draft and its tag, and start again.
 5. Build the Android app on the computer that has the release key, with
    `app/packaging/android/build_apk.sh`. Raise the number after the `+` in the version of
    `app/pubspec.yaml` each time, or phones and Macs refuse the update.

@@ -1,10 +1,9 @@
 name: Installers
 
-# Pushing to a release branch builds installers to try out. Pushing a tag such as
-# v0.1.0 also puts them into a draft release.
+# Pushing a tag such as v0.1.0 builds the installers and puts them into a draft
+# release. To try them out before that, start this by hand.
 on:
   push:
-    branches: ['release/**']
     tags: ['v*']
   workflow_dispatch:
 
