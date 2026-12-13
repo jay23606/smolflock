@@ -107,3 +107,132 @@ model first. If a computer is in your flock, it answers instead, in a few second
 llama-server -m Qwen3.5-2B-Q4_K_M.gguf --port 8099 -c 4096 --reasoning off
 dart run tools/search_decisions.dart http://localhost:8099/v1
 ```
+
+## A team of experts against one model
+
+**December 2026.** Could three small experts on three devices do better than one general
+model? Against the best model that runs on a computer: no. Against a general model that
+fits on the same phones: yes, with these jobs, though partly because the translator is
+the larger model.
+
+The general model is Gemma 4 E2B (3.1 GB). The experts are Qwen2.5-Coder 1.5B,
+Qwen2.5-Math 1.5B and TranslateGemma 4B (1.0 to 2.5 GB). All ran as Q4_K_M in
+`llama-server` on a Mac with M5. We wrote the code and math tasks ourselves, so that no
+model can know them.
+
+**Each expert in its own field**
+
+| Field | Gemma 4 E2B | The expert |
+|---|---|---|
+| 20 Python functions, 3 tries each, checked with tests | 52 of 60 | 28 of 60 |
+| 32 math problems, 2 tries each | 54 of 64 | 51 of 64 |
+| 60 sentences into Bengali (chrF, higher is better) | 49.7 | 46.2 |
+| 30 sentences into Spanish (chrF) | 65.2 | 66.5 |
+
+**Whole jobs.** 16 small office jobs, twice each. Each needs a calculation, a Python
+function for the same rules, and a message in Bengali with the result. All three have to
+be right. The times for several devices are calculated from the steps, without a network.
+
+| Who does it | Whole job right | One device | Several devices |
+|---|---|---|---|
+| Gemma alone, in one answer | 32 of 32 | 14.8 s | |
+| Gemma in three separate steps | 19 of 32 | 13.5 s | 8.2 s |
+| Gemma in three steps, each sees the job and the earlier results | 32 of 32 | 15.5 s | 15.1 s |
+| Experts in three separate steps | 12 of 32 | 5.9 s | 5.0 s |
+| Experts in three steps, each sees everything | 14 of 32 | 13.4 s | 12.7 s |
+| Gemma plans, Gemma works | 15 of 32 | 12.6 s | 10.8 s |
+| Gemma plans, experts work | 12 of 32 | 9.7 s | 8.8 s |
+
+- **Splitting a job loses what connects it.** The manager often left out prices and rules
+  that the next one needed. With everything in view, Gemma made no mistake.
+- **The experts were weaker, not only different.** They are smaller, and two of them are
+  from 2024. Newer or larger experts may do better; we have not tried.
+- These jobs were easy for Gemma, so this test could show that a team is worse, but hardly
+  that it is better.
+
+**Against a model for phones.** Many phones cannot run Gemma 4 E2B. The general model we
+recommend for them is Qwen3.5 2B (1.3 GB).
+
+| | Qwen3.5 2B | Experts |
+|---|---|---|
+| Python functions | 24 of 60 | 28 of 60 |
+| Math problems | 43 of 64 | 51 of 64 |
+| Into Bengali (chrF) | 33.2 | 46.2, with a model twice as large |
+| Into Spanish (chrF) | 61.5 | 66.5, with a model twice as large |
+| Whole jobs, everything right | 0 of 32 alone, 5 of 32 in steps | 14 of 32 |
+| Whole jobs, only number and function | 12 of 32 alone, 7 of 32 in steps | 14 of 32 |
+
+Alone, it often wrote the message in English instead of Bengali, which explains most of
+the zero. Without the message, the experts are only a little ahead.
+
+**Several devices that vote.** The same 32 math problems, with the same model on every
+device. The answer that most of them give wins.
+
+| | Right |
+|---|---|
+| Gemma, one answer | 138 of 160 (86%) |
+| 3 times Gemma | 29 of 32 (91%) |
+| 5 times Gemma | 30 of 32 (94%) |
+| 3 times Gemma and 2 times the math expert | 30 of 32 (94%) |
+
+All five gave the same answer to 23 of the 32 problems, and all 23 were right. So a vote
+does not only help a little, it also shows **which answers to trust**. 32 problems of 8
+kinds are few, so take this as a hint and not as proof.
+
+First we also counted correct Bengali messages as wrong when they used other words than
+ours, and moved the limit (chrF 40 instead of 50). It changed only the first row, from 25
+to 32.
+
+The programs are in [`tools/experts`](../tools/experts).
+
+## A real team of experts
+
+**December 2026.** In the test above, a person had split the jobs. Here the flock does
+everything itself with `smolflock team`: Qwen3.5 2B plans, three experts work, and the
+results are checked. Four pretend phones ran on a Mac with M5, with real connections
+between them, so the answers are like those of phones, but the times are not.
+
+**Planning.** 30 jobs that we wrote before we tried them, from "Who wrote Hamlet?" to jobs
+with three parts.
+
+| Planner | Plans that make sense |
+|---|---|
+| Qwen3.5 2B | 27 of 30, and 28 after two simple rules |
+| Gemma 4 E2B | 24 of 30 |
+| Qwen3.5 0.8B | 12 of 30: too small to plan |
+
+**Bengali word problems.** 18 problems, twice each. The math expert knows no Bengali, so
+the translator puts each problem into English for it, and the answer back into Bengali.
+
+| Who does it | Right |
+|---|---|
+| The math expert alone | 0 of 36 |
+| Qwen3.5 2B alone | 25 of 36 |
+| The team | 34 of 36 |
+
+This is what we hoped for: together they do something that none of them can do alone.
+
+**Whole jobs.** The same 16 jobs as above, twice each.
+
+| Who does it | Whole job right |
+|---|---|
+| Qwen3.5 2B alone | 0 of 32 |
+| Experts, split by a person | 14 of 32 |
+| The team, first version | 11 of 32 |
+| The team, now | 15 of 32 |
+| Gemma 4 E2B alone, on a computer | 32 of 32 |
+
+- **More than half still go wrong.** The weak part is the code expert (18 of 32), then the
+  calculation (25) and the message (25).
+- The zero of Qwen3.5 2B is mostly because it wrote the message in English. Without the
+  message it had 12 of 32 right, and the team has 15.
+- Between the first and the last version we looked at the mistakes in these jobs, although
+  we tried our changes on other ones. New jobs would be a fairer test.
+- It took 13 to 20 seconds per job on the Mac. We have not measured it on phones yet, and
+  they are several times slower.
+
+```bash
+python3 tools/experts/team.py smolflock team --json
+python3 tools/experts/bengali.py smolflock team --json
+dart run tools/team_plans.dart http://localhost:8080/v1
+```
