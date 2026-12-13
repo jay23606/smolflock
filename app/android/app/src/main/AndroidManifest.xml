@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
     <!-- Only for scanning a join code; it can also be typed. -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <!-- Only to update itself, and Android asks the user each time. -->
@@ -42,15 +42,13 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Works with the other devices of the user over the network, from the moment the
+             user lends this phone until they take it back. -->
         <service
             android:name=".LendingService"
             android:exported="false"
-            android:foregroundServiceType="specialUse"
-            android:stopWithTask="true">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="The user lends this phone to their own computers, which send it text to process with an AI model on the phone. It runs until the user stops it."/>
-        </service>
+            android:foregroundServiceType="connectedDevice"
+            android:stopWithTask="true"/>
         <!-- Hands a downloaded update to Android's installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"

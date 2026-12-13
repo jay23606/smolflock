@@ -25,6 +25,12 @@ class ChatMessage {
   };
 }
 
+/// Asked for eight harmful texts, the small Qwen models refused six and seven.
+/// With this sentence, they refused all of them.
+const harmRule =
+    'Politely refuse to write anything hateful, sexual or violent, or to help '
+    'someone hurt themselves or others.';
+
 /// What every conversation starts with. Short, because small models forget long
 /// instructions.
 ///
@@ -34,6 +40,7 @@ String chatInstructions({DateTime? now}) =>
     'You are a helpful assistant. Answer in the language of the user. '
     'Be clear and brief. Write formulas as plain text, not as LaTeX. '
     'If you do not know a fact, say so instead of guessing. '
+    '$harmRule '
     'It is ${describeTime(now ?? DateTime.now())}. '
     'Your own knowledge is older than that.';
 

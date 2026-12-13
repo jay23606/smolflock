@@ -10,6 +10,7 @@ import 'chat.dart';
 import 'flock_bird.dart';
 import 'link.dart';
 import 'model_setup.dart';
+import 'report_sheet.dart';
 import 'widgets.dart';
 
 /// A conversation with the flock.
@@ -224,6 +225,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ? _Question(turns[i].text)
                   : _AnswerView(
                       turns[i],
+                      question: i > 0 ? turns[i - 1].text : null,
                       isWriting: _chat.isWriting && i == turns.length - 1,
                       onRetry: !_chat.isWriting && i == turns.length - 1
                           ? _chat.retry
@@ -521,9 +523,15 @@ class _Question extends StatelessWidget {
 }
 
 class _AnswerView extends StatelessWidget {
-  const _AnswerView(this.turn, {required this.isWriting, this.onRetry});
+  const _AnswerView(
+    this.turn, {
+    required this.isWriting,
+    this.question,
+    this.onRetry,
+  });
 
   final ChatTurn turn;
+  final String? question;
   final bool isWriting;
   final VoidCallback? onRetry;
 
@@ -616,6 +624,16 @@ class _AnswerView extends StatelessWidget {
           color: Brand.mist,
           onPressed: () => _copy(context, turn.text),
           icon: const Icon(Icons.copy_rounded),
+        ),
+      if (turn.text.isNotEmpty)
+        IconButton(
+          tooltip: 'Report this answer',
+          iconSize: 18,
+          color: Brand.mist,
+          onPressed: () => unawaited(
+            ReportSheet.open(context, answer: turn, question: question),
+          ),
+          icon: const Icon(Icons.flag_outlined),
         ),
       if (onRetry != null)
         IconButton(

@@ -53,9 +53,19 @@ android {
         }
     }
 
+    // Set by packaging/android/build_store.sh.
+    if (System.getenv("SMOLFLOCK_STORE") == "1") {
+        sourceSets["release"].manifest.srcFile("src/store/AndroidManifest.xml")
+    }
+
     packaging {
         // Compresses the native libraries, which makes the download much smaller.
         jniLibs.useLegacyPackaging = true
+        // Some plugins bring libraries for other processors, but Flutter and llama.cpp are
+        // only built for this one. Google would offer the app to phones where it crashes.
+        if (System.getenv("SMOLFLOCK_STORE") == "1") {
+            jniLibs.excludes += listOf("lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**")
+        }
     }
 }
 

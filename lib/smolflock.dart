@@ -11,6 +11,7 @@ export 'src/invite.dart';
 export 'src/job.dart';
 export 'src/qr.dart';
 export 'src/relay.dart' show RelayClient, RelayServer, newDeviceId;
+export 'src/report.dart';
 export 'src/scheduler.dart';
 export 'src/secure_channel.dart' show WrongFlockException;
 export 'src/skill.dart';

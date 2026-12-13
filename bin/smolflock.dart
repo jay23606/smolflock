@@ -25,6 +25,7 @@ Future<void> main(List<String> arguments) async {
         ..addCommand(RunCommand())
         ..addCommand(TeamCommand())
         ..addCommand(RelayCommand())
+        ..addCommand(ReportsCommand())
         ..addCommand(DemoCommand());
   try {
     exitCode = await runner.run(arguments) ?? 0;
@@ -360,6 +361,50 @@ class RelayCommand extends Command<int> {
     ]);
     report.cancel();
     await relay.stop();
+    return 0;
+  }
+}
+
+class ReportsCommand extends Command<int> {
+  ReportsCommand() {
+    argParser
+      ..addOption('port', help: 'The port to listen on.', defaultsTo: '47481')
+      ..addOption(
+        'address',
+        help: 'The address to listen on.',
+        defaultsTo: '127.0.0.1',
+      )
+      ..addOption('folder', help: 'Where to keep them.', mandatory: true)
+      ..addFlag(
+        'behind-proxy',
+        negatable: false,
+        help: 'A web server in front sets X-Forwarded-For.',
+      );
+  }
+
+  @override
+  final name = 'reports';
+  @override
+  final description =
+      'Take reports of harmful answers. Only for those who publish the app.';
+  @override
+  final hidden = true;
+
+  @override
+  Future<int> run() async {
+    final server = ReportServer(
+      folder: Directory(argResults!.option('folder')!),
+      address: argResults!.option('address')!,
+      port: _positive(this, 'port'),
+      trustProxy: argResults!.flag('behind-proxy'),
+    );
+    await server.start();
+    stdout.writeln('Taking reports on port ${server.boundPort}.');
+    await Future.any([
+      ProcessSignal.sigint.watch().first,
+      if (!Platform.isWindows) ProcessSignal.sigterm.watch().first,
+    ]);
+    await server.stop();
     return 0;
   }
 }

@@ -68,6 +68,7 @@ class ChatTurn {
     this.role,
     this.text, {
     this.device,
+    this.model,
     this.problem,
     this.search,
     this.sources = const [],
@@ -77,8 +78,9 @@ class ChatTurn {
   final ChatRole role;
   String text;
 
-  /// Who wrote the answer.
+  /// Who wrote the answer, and with which model.
   String? device;
+  String? model;
 
   /// Why there is no complete answer.
   String? problem;
@@ -97,6 +99,7 @@ class ChatTurn {
     'role': role.name,
     'text': text,
     'device': ?device,
+    'model': ?model,
     'problem': ?problem,
     'search': ?search,
     if (sources.isNotEmpty)
@@ -113,6 +116,7 @@ class ChatTurn {
       message.role,
       message.text,
       device: map['device'] as String?,
+      model: map['model'] as String?,
       problem: map['problem'] as String?,
       search: map['search'] as String?,
       sources: [
@@ -373,6 +377,7 @@ class FlockChat extends ChangeNotifier {
           case ChatStarted(:final worker):
             turn
               ..device = worker.name
+              ..model = worker.modelName
               ..text = ''
               ..planner = null
               ..steps = const [];
@@ -413,6 +418,12 @@ class FlockChat extends ChangeNotifier {
           ];
       case TeamStepStarted(:final number, :final device):
         turn.steps[number - 1].device = device;
+        final models = {
+          for (final step in turn.steps)
+            for (final worker in team())
+              if (worker.name == step.device) worker.modelName,
+        };
+        turn.model = models.join(', ');
       case TeamStepDone(:final number, :final result):
         turn.steps[number - 1]
           ..device = result.job.worker

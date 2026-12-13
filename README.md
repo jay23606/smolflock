@@ -231,6 +231,8 @@ devices are similar. Next to a fast computer, one old phone adds little, and
 - Pictures and links in an answer are never loaded.
 - Once a day, the app asks GitHub if there is a new version. It sends nothing about
   you, installs nothing on its own, and you can turn it off.
+- A harmful answer can be reported. We then get that answer, and your question if you add
+  it. Nothing is sent unless you tap Send. [Privacy policy](https://smolflock.zamansheikh.com/privacy/)
 - Nothing is looked up on the web until you allow it, and you always see what was
   searched for.
 - Over the internet, a relay sees that devices meet and how much they send, but not

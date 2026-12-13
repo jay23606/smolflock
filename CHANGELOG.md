@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1 (not released yet)
+
+- **Report a harmful answer** with the flag below it. Only that answer is sent, and your
+  question if you want.
+- The AI refuses hateful, sexual and violent texts more reliably.
+- **[Privacy policy](https://smolflock.zamansheikh.com/privacy/)**, also on the About page.
+- Over the internet, a device that lost its connection no longer stays in the list.
+- Ready for Google Play.
+
 ## 0.4.0 (2026-12-14)
 
 - **Your devices answer as a team.** One phone does the math, another one translates. If a

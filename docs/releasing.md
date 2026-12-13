@@ -24,6 +24,19 @@
    files any more.
 8. Run `deploy/website.sh`, so that the website offers it.
 
+## Google Play
+
+`app/packaging/android/build_store.sh` builds the file for Google Play. It does not update
+itself, because Google does that and forbids anything else. Texts, pictures and the answers
+for Google's forms are in [`store/play`](../store/play).
+
+The APK on GitHub and the app from Google Play have the same ID, so a phone can only have
+one of them. With the same signing key, people can change from one to the other and keep
+their chats: see [`store/play/console.md`](../store/play/console.md).
+
+Reports of harmful answers arrive at a small service of their own:
+`deploy/smolflock-reports.service`.
+
 ## Updates
 
 The apps read `update.json` from the latest release. It holds the version, what is new

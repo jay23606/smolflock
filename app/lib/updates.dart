@@ -13,8 +13,12 @@ import 'settings.dart';
 /// The version of this app. A test keeps it equal to the one in pubspec.yaml.
 const appVersion = String.fromEnvironment(
   'SMOLFLOCK_VERSION',
-  defaultValue: '0.4.0',
+  defaultValue: '0.4.1',
 );
+
+/// Whether this copy comes from an app store, which then keeps it up to date.
+/// Google forbids apps from its store to update themselves.
+const isFromStore = bool.fromEnvironment('SMOLFLOCK_STORE');
 
 /// Looks for new versions and installs them.
 class Updates extends ChangeNotifier {
@@ -145,7 +149,7 @@ abstract class Installer {
   /// Null if this copy cannot replace itself, such as one that was built from
   /// the code.
   static Installer? forThisDevice() {
-    if (!kReleaseMode) return null;
+    if (!kReleaseMode || isFromStore) return null;
     if (Platform.isAndroid) return const _AndroidInstaller();
     if (Platform.isMacOS) return _MacInstaller();
     if (Platform.isWindows) return const _WindowsInstaller();

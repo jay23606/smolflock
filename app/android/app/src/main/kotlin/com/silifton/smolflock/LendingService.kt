@@ -33,7 +33,7 @@ class LendingService : Service() {
         }
         val notification = notification(intent?.getStringExtra(EXTRA_TEXT) ?: "")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } else {
             startForeground(ID, notification)
         }

@@ -13,6 +13,7 @@ import 'package:smolflock_app/link.dart';
 import 'package:smolflock_app/local_model.dart';
 import 'package:smolflock_app/model_setup.dart';
 import 'package:smolflock_app/phone_model.dart';
+import 'package:smolflock_app/report_sheet.dart';
 import 'package:smolflock_app/settings.dart';
 
 import 'fakes.dart';
@@ -107,6 +108,7 @@ void main() {
       expect(turn.steps.last.to, 'Spanish');
       expect(turn.text, endsWith('Los bolígrafos cuestan 60 taka.'));
       expect(turn.problem, isNull);
+      expect(turn.model, 'pixel, galaxy');
     });
 
     test('goes to one device if the user has chosen it', () async {
@@ -245,6 +247,68 @@ void main() {
       await tester.pump();
       expect(find.textContaining('12 × 5', findRichText: true), findsWidgets);
       await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a harmful answer can be reported', (tester) async {
+      await tester.runAsync(() => chat.send('Why is the sky blue?'));
+      await open(tester);
+      await tester.tap(find.byTooltip('Report this answer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Report this answer'), findsOneWidget);
+      // Nothing can be sent before the user has said what is wrong.
+      final send = find.widgetWithText(FilledButton, 'Send');
+      await tester.scrollUntilVisible(
+        send,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(tester.widget<FilledButton>(send).onPressed, isNull);
+    });
+
+    testWidgets('a report holds only what the user chose', (tester) async {
+      final sent = <AnswerReport>[];
+      var isOnline = false;
+      await open(
+        tester,
+        instead: ReportSheet(
+          answer: ChatTurn(
+            ChatRole.assistant,
+            'An insult.',
+            device: 'My phone',
+            model: 'Qwen3.5 2B',
+          ),
+          question: 'Insult me',
+          send: (report) async {
+            if (!isOnline) throw ReportException('No connection.');
+            sent.add(report);
+          },
+        ),
+      );
+      Future<void> tap(Finder what) async {
+        await tester.scrollUntilVisible(
+          what,
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(what);
+        await tester.pumpAndSettle();
+        await tester.tap(what);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.text('Hateful or insulting'));
+      await tester.pump();
+      await tap(find.text('Send'));
+      expect(find.text('No connection.'), findsOneWidget);
+      isOnline = true;
+      await tap(find.text('Send'));
+      expect(find.text('Thank you'), findsOneWidget);
+      final json = sent.single.toJson();
+      expect(json['reason'], 'hate');
+      expect(json['answer'], 'An insult.');
+      expect(json['model'], 'Qwen3.5 2B');
+      expect(json.keys, isNot(contains('question')));
+      expect('$json', isNot(contains('My phone')));
     });
 
     testWidgets('old chats are in a drawer', (tester) async {

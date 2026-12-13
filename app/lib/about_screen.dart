@@ -41,6 +41,11 @@ class AboutScreen extends StatelessWidget {
       '$_repository/blob/main/CHANGELOG.md',
     ),
     (
+      Icons.lock_outline_rounded,
+      'Privacy',
+      'https://smolflock.zamansheikh.com/privacy/',
+    ),
+    (
       Icons.bug_report_outlined,
       'Report a problem',
       '$_repository/issues/new/choose',
@@ -144,8 +149,10 @@ class AboutScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                UpdateCard(updates),
-                const SizedBox(height: 12),
+                if (!isFromStore) ...[
+                  UpdateCard(updates),
+                  const SizedBox(height: 12),
+                ],
                 BrandCard(
                   child: Column(
                     children: [

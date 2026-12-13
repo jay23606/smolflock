@@ -682,6 +682,7 @@ Job _jobFor(
   return Job(
     id: _idOf(index, step),
     ability: step.ability,
+    system: step.ability == generalAbility ? harmRule : '',
     prompt: [
       task,
       if (known != null && known.how.isNotEmpty) known.how,
