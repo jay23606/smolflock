@@ -16,19 +16,14 @@ Everything Google asks for, in the order of Play Console. The file to upload is 
 Texts are in [`listing`](listing), in English and Bengali. Pictures are in
 [`graphics`](graphics).
 
-## 1. The signing key: decide this before the first upload
+## 1. The signing key
 
-Google signs the app that people get. **Use our own key for that**, the one that also signs
-the APK on GitHub. Then people can change between the two and keep their chats. This can
-only be chosen before the first release:
+Google signs the app that people get from Google Play, **with its own key**. That was chosen
+for the first release and cannot be changed once it is live. The APK on GitHub is signed
+with our key, so nobody can change between the two without removing the app first.
 
-1. Create the app, then open **Test and release → App integrity → Play app signing**.
-2. Choose **Use a different key → Export and upload a key from Java KeyStore**.
-3. Follow Google's steps with the keystore of SmolFlock. The keystore and its passwords
-   are where all our signing keys are. They never belong into this repository.
-
-If you skip this, Google makes its own key. The app works just as well, but nobody can
-change between the two versions without removing the app first.
+Our key still signs the file that we upload. The keystore and its passwords are where all
+our signing keys are. They never belong into this repository.
 
 ## 2. App content
 
@@ -44,10 +39,25 @@ the reviewers:
 
 **Ads:** no.
 
-**Content rating:** category "All other app types". Violence, sexuality, language, drugs,
-gambling: no. Users can interact or exchange content with other people: no, only with their
-own devices. Shares location: no. If it asks about AI: yes, the app writes texts with AI,
-harmful requests are refused, and answers can be reported inside the app.
+**Content rating:** contact hello@silifton.com, category "All other app types". The questions ask
+what the app *can* show, and an AI can write about many things, so answer honestly:
+
+| Question | Answer |
+|---|---|
+| Rating-relevant content inside the app package | No |
+| Users exchange content with other users | No, only with their own devices |
+| Content that is not part of the download (AI texts, Wikipedia) | Yes |
+| Violence | Yes, only mentioned in text, not the purpose |
+| Sexual material | No, the app refuses it |
+| Offensive language | Yes: minor, moderate and strong words are possible. Discriminatory: no |
+| Drugs | Yes, only mentioned in text, not the purpose |
+| Selling age-restricted things, location, purchases, rewards, browser, news | No |
+
+The result is Teen, 12+ or 14+, depending on the country.
+
+**Pictures made with AI:** the icon and the feature graphic. The screenshots are real.
+
+**App signing key:** Google's own.
 
 **Target audience:** 18 and over. The app is not made for children.
 
@@ -60,7 +70,7 @@ harmful requests are refused, and answers can be reported inside the app.
 | Does the app collect or share user data? | Yes, only reports that people send |
 | Is all data encrypted in transit? | Yes |
 | Can users ask for deletion? | Yes, by email. Reports are also deleted after 90 days |
-| Which data | Messages → Other in-app messages |
+| Which data | Messages → Other in-app messages. App activity → In-app search history (Wikipedia, if it is on). Device or other IDs (handled only for a moment) |
 | Collected or shared | Collected, not shared |
 | Processed only for a moment | No |
 | Required or optional | Optional: people choose to send it |
@@ -71,19 +81,22 @@ encrypted end to end, and the relay keeps nothing and cannot read them.
 
 **Advertising ID:** not used.
 
-**Foreground service:** type **Connected device**.
+**Foreground service:** type **Connected device**, task **Continuous data transfer to an
+external device**. It appears once a release with the app file exists. Google wants a video that
+shows the pairing inside the app and then the two devices working together, not only system
+settings: [`graphics/lending.mp4`](graphics/lending.mp4), on YouTube as "Unlisted" at
+https://youtu.be/ac9WACCFy9M.
+
+If Google asks for words:
 
 > *What it does:* The user taps "Lend this phone". From then on, their own other devices,
 > which share a secret code, can send this phone text to process with the AI model on it,
 > over the local network or an encrypted connection. A notification shows that it is
 > running and has a Stop button. It ends when the user stops it or closes the app.
 >
-> *If it were delayed or interrupted:* The person's computer is waiting for the answer at
+> *If it were delayed or interrupted:* The person's other device is waiting for the answer at
 > that moment. Without the service, Android closes the connection as soon as the screen
 > turns off, and the answer is lost.
-
-Google wants a link to a video. Upload [`graphics/lending.mp4`](graphics/lending.mp4) to
-YouTube as "Unlisted" and paste its address.
 
 **AI-generated content:** SmolFlock is a chatbot, so Google's policy for it applies. People
 can report an answer without leaving the app (the flag below each answer), and the models
@@ -95,15 +108,33 @@ ssh <server> 'cat /var/lib/private/smolflock-reports/*.json'
 
 ## 3. Release
 
-Start with **Internal testing** and install it from there once. It is the same file that
-people will get, signed by Google. Then use **Production**, or **Closed testing** if Google
-asks for it first.
+The first release goes to **Open testing**, in all countries. Play shows the app as "Early
+access" and anyone can join. Testers write to https://github.com/zamansheikh/smolflock/issues.
+The signing key cannot be changed after this release.
 
-What is new (at most 500 characters):
+What is new (at most 500 characters for each language). Play drops a language that has no
+saved store listing, so save that listing first:
 
-> Your own AI, on your own phone. Free, private and without internet. New: give your
-> devices different talents. One does the math, another one translates, and they answer
-> your question together.
+```
+<en-US>
+Early access: your own AI, on your own phone. Free, private and without internet.
+
+• Chat offline in many languages
+• Connect your other devices with a code
+• Give each device a talent: one does the math, another one translates, and they answer together
+
+Something wrong or missing? Please tell us.
+</en-US>
+<bn-BD>
+আর্লি অ্যাক্সেস: নিজের ফোনেই নিজের AI। ফ্রি, ব্যক্তিগত, ইন্টারনেট ছাড়াও চলে।
+
+• অনেক ভাষায় অফলাইনে কথা বলুন
+• একটা কোড দিয়ে অন্য ডিভাইস যোগ করুন
+• একেক ডিভাইসকে একেক কাজে দক্ষ করুন: একটা অঙ্ক করবে, আরেকটা অনুবাদ, আর তারা মিলে উত্তর দেবে
+
+কোনো সমস্যা পেলে আমাদের জানান।
+</bn-BD>
+```
 
 ## 4. Each update
 

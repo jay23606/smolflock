@@ -31,8 +31,8 @@ itself, because Google does that and forbids anything else. Texts, pictures and 
 for Google's forms are in [`store/play`](../store/play).
 
 The APK on GitHub and the app from Google Play have the same ID, so a phone can only have
-one of them. With the same signing key, people can change from one to the other and keep
-their chats: see [`store/play/console.md`](../store/play/console.md).
+one of them. Google signs its version with its own key, so nobody can change from one to the
+other without removing the app and its chats first.
 
 Reports of harmful answers arrive at a small service of their own:
 `deploy/smolflock-reports.service`.

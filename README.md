@@ -78,20 +78,22 @@ else. If it still fails, you are told.
 |---|---|
 | **Mac** | [Disk image](https://github.com/zamansheikh/smolflock/releases/latest) for macOS 14 or newer, Apple and Intel |
 | **Windows** | [Installer](https://github.com/zamansheikh/smolflock/releases/latest) for Windows 10 or newer, 64-bit |
-| **Android** | [APK](https://github.com/zamansheikh/smolflock/releases/latest) for Android 7 or newer, 64-bit |
+| **Android** | [Google Play](https://play.google.com/store/apps/details?id=com.silifton.smolflock) (early access, the link works once Google has approved it), or the [APK](https://github.com/zamansheikh/smolflock/releases/latest), for Android 7 or newer, 64-bit |
 | **Linux** | [AppImage](https://github.com/zamansheikh/smolflock/releases/latest) for Ubuntu 24.04, Debian 13, Fedora 40 or newer, on Intel, AMD and ARM |
 
 Open the app, choose **Start**, pick a model and chat. To connect your other devices,
 choose **Add another device** here and **Join my other devices** there.
 
-From 0.3.0 on, the app tells you when there is a new version, and one tap installs it.
+From 0.3.0 on, the app tells you when there is a new version, and one tap installs it. On
+Android, choose Google Play or the APK and stay with it: to change later, you have to remove
+the app, and your chats and models go with it.
 
 <details>
 <summary>Your computer warns you about the app?</summary>
 
-SmolFlock has no paid developer certificate and is not in a store yet, so your device does
-not know who made it. Only continue if you downloaded it from this page. Each
-release lists SHA-256 checksums to compare.
+The files on this page have no paid developer certificate, so your device does not know who
+made them. Only continue if you downloaded them from this page. Each release lists SHA-256
+checksums to compare.
 
 - **Mac:** open the app once and close the warning. Then go to System Settings,
   Privacy & Security, and choose **Open Anyway**.
@@ -265,7 +267,7 @@ SmolFlock is young and moving quickly.
 | Ollama, LM Studio and similar servers | 🧪 Built for their API, needs testers |
 | First [measurements on real devices](docs/benchmarks.md) | ✅ Published |
 | Measurements with several phones | ⏳ Next |
-| Android app in stores | ⏳ Planned |
+| Android app on [Google Play](https://play.google.com/store/apps/details?id=com.silifton.smolflock) | ⏳ Early access, in review at Google |
 | iPhone app | ⏳ Planned |
 
 ## Where this is going
