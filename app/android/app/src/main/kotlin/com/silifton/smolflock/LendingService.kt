@@ -1,4 +1,4 @@
-package io.github.zamansheikh.smolflock
+package com.silifton.smolflock
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -99,7 +99,7 @@ class LendingService : Service() {
         private const val ID = 1
         private const val CHANNEL = "lending"
         private const val EXTRA_TEXT = "text"
-        private const val ACTION_STOP = "io.github.zamansheikh.smolflock.STOP"
+        private const val ACTION_STOP = "com.silifton.smolflock.STOP"
 
         /** Called when the user taps Stop in the notification. */
         var onStopRequested: (() -> Unit)? = null

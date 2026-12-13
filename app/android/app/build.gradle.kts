@@ -13,7 +13,7 @@ val releaseKey = rootProject.file("key.properties").takeIf { it.exists() }?.let 
 }
 
 android {
-    namespace = "io.github.zamansheikh.smolflock"
+    namespace = "com.silifton.smolflock"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -23,7 +23,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.zamansheikh.smolflock"
+        applicationId = "com.silifton.smolflock"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

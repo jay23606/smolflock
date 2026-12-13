@@ -1,4 +1,4 @@
-package io.github.zamansheikh.smolflock
+package com.silifton.smolflock
 
 import android.Manifest
 import android.content.ActivityNotFoundException

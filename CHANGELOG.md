@@ -8,6 +8,9 @@
   one on a second device. The app shows who is the best at what, and what is missing.
 - **About page** with the version, the licenses and a button that looks for updates.
 - **Chats in a drawer** on the left, on phones.
+- **On Android, this is a new app**, because it got its final name for app stores. It is
+  installed next to the old one, with your flock to join again and your model to download
+  again. When you no longer need your old chats, remove the old app.
 - For the command line: `smolflock team`, `smolflock experts` and `smolflock serve --expert`.
   Anyone can [add an expert](docs/experts.md) with one small text file.
 
