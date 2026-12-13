@@ -45,6 +45,11 @@ class Settings {
   String? get chatDevice => _values['chat_device'] as String?;
   set chatDevice(String? value) => _set('chat_device', value);
 
+  /// Whether the chat may look things up on the web, or null as long as the user
+  /// has not been asked.
+  bool? get webSearch => _values['web_search'] as bool?;
+  set webSearch(bool? value) => _set('web_search', value);
+
   int get jobsDone => _values['jobs_done'] as int? ?? 0;
   set jobsDone(int value) => _set('jobs_done', value);
 

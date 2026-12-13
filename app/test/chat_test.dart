@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -32,10 +33,12 @@ void main() {
   LocalModel modelWith(
     FakeEngine engine, {
     Duration unloadAfter = const Duration(minutes: 3),
+    PhoneModel? which,
   }) {
     final files = ModelStore(folder);
-    files.file(phoneModels.first).writeAsStringSync('');
-    settings.modelId = phoneModels.first.id;
+    final chosen = which ?? phoneModels.first;
+    files.file(chosen).writeAsStringSync('');
+    settings.modelId = chosen.id;
     return LocalModel(
       settings: settings,
       store: files,
@@ -62,7 +65,7 @@ void main() {
       expect(
         [for (final m in engine.asked!.messages) m.text],
         [
-          chatInstructions,
+          contains('${DateTime.now().year}'),
           'Capital of Bangladesh?',
           'Dhaka is the capital.',
           'And its river?',
@@ -120,6 +123,105 @@ void main() {
         '${s.folder.path}/3.json',
       ).writeAsStringSync('{"updated": "2026-12-12", "turns": [{"role": 1}]}');
       expect(s.load(), isEmpty);
+    });
+  });
+
+  group('a question that needs the web', () {
+    late HttpServer server;
+    var requests = 0;
+
+    setUp(() async {
+      requests = 0;
+      // Flutter's tests answer every request with an error, even to localhost.
+      HttpOverrides.global = null;
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) {
+        requests++;
+        final q = request.uri.queryParameters;
+        request.response.write(
+          jsonEncode({
+            'query': {
+              if (q['list'] == 'search')
+                'search': [
+                  {'pageid': 7},
+                ]
+              else
+                'pages': [
+                  {
+                    'displaytitle': 'Nowhere',
+                    'fullurl': 'https://en.wikipedia.org/wiki/Nowhere',
+                    'extract':
+                        'Nowhere is a country. Its leader is Ada since 2026.',
+                    'revisions': [
+                      {'timestamp': '2026-12-01T10:00:00Z'},
+                    ],
+                  },
+                ],
+            },
+          }),
+        );
+        unawaited(request.response.close());
+      });
+    });
+    tearDown(() => server.close(force: true));
+
+    FlockChat chatWith(FakeEngine engine) => FlockChat(
+      store: store(),
+      settings: settings,
+      partners: () => [LocalWorker(engine)],
+      wikipedia: Wikipedia(
+        api: Uri.parse('http://localhost:${server.port}/w/api.php'),
+      ),
+    );
+    FakeEngine curious() => FakeEngine(
+      reply: 'Ada leads it.',
+      modelBytes: 2000000000,
+      search: 'leader of Nowhere',
+    );
+
+    test('asks for permission once and keeps its sources', () async {
+      final chat = chatWith(curious());
+      final sent = chat.send('Who leads Nowhere?');
+      while (chat.wantsToSearch == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(chat.wantsToSearch, 'leader of Nowhere');
+      expect(requests, 0);
+      chat.allowWeb(true);
+      await sent;
+      expect(requests, greaterThan(0));
+      await chat.send('And now?');
+      expect(chat.wantsToSearch, isNull);
+
+      final turn = store().load().single.turns[1];
+      expect(turn.text, 'Ada leads it.');
+      expect(turn.search, 'leader of Nowhere');
+      expect(turn.sources.single.title, 'Nowhere');
+      expect(turn.sources.single.url, 'https://en.wikipedia.org/wiki/Nowhere');
+    });
+
+    test('is answered from memory when the web is off', () async {
+      final engine = curious();
+      final chat = chatWith(engine)..allowWeb(false);
+      await chat.send('Who leads Nowhere?');
+      expect(requests, 0);
+      expect(chat.current.turns.last.search, isNull);
+      expect(chat.current.turns.last.text, 'Ada leads it.');
+      expect(engine.asked!.messages.last.text, 'Who leads Nowhere?');
+    });
+
+    test('can be stopped while it waits for the permission', () async {
+      final chat = chatWith(curious());
+      final sent = chat.send('Who leads Nowhere?');
+      while (chat.wantsToSearch == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      chat.stop();
+      await sent;
+      expect(chat.wantsToSearch, isNull);
+      // Stopping is not an answer.
+      expect(settings.webSearch, isNull);
+      expect(requests, 0);
     });
   });
 
@@ -240,6 +342,56 @@ void main() {
     expect(find.text('a cat'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
     expect(find.text('This computer'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+    model.dispose();
+  });
+
+  testWidgets('a person is asked before anything is looked up', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 700)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final engine = FakeEngine(
+      reply: 'Ada.',
+      modelBytes: 2000000000,
+      search: 'leader of Nowhere',
+    );
+    final model = modelWith(
+      engine,
+      which: phoneModels.firstWhere((m) => m.bytes > 1000000000),
+    );
+    final key = (await tester.runAsync(FlockKey.generate))!;
+    await tester.pumpWidget(
+      SmolFlockApp(
+        settings: settings,
+        lender: Lender(phone: FakePhone(), settings: settings, announce: false),
+        model: model,
+        chats: store(),
+        initialKey: key,
+      ),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    await settle();
+    await tester.enterText(find.byType(TextField).first, 'Who leads Nowhere?');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send'));
+    await settle();
+    expect(find.text('Look this up in Wikipedia?'), findsOneWidget);
+    expect(find.textContaining('“leader of Nowhere”'), findsOneWidget);
+    await tester.tap(find.text('Stay offline'));
+    await settle();
+    expect(find.text('Look this up in Wikipedia?'), findsNothing);
+    expect(find.textContaining('Ada.', findRichText: true), findsWidgets);
+    expect(settings.webSearch, isFalse);
+    expect(find.byTooltip('Web search is off'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     model.dispose();
   });

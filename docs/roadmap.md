@@ -17,8 +17,8 @@ Each step has to prove something before the next one starts.
    needs answers to hard questions about cheating and abuse first.
 8. **Is a flock ever smarter, or only faster?** With the same total tokens,
    compare one answer, one answer with tools, and several tries with a checker.
-9. **Tools**: exact helpers such as a calculator, so a model never has to guess a
-   sum.
+9. **Tools** (started): the model looks things up in Wikipedia when it needs to. Next are
+   exact helpers such as a calculator and the weather, so it never has to guess.
 10. **iPhone app**: lending while the app is open.
 
 ## Not planned

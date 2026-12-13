@@ -476,6 +476,13 @@ class SkillsCommand extends Command<int> {
 class ChatCommand extends Command<int> {
   ChatCommand() {
     _addFlockOptions(this);
+    argParser.addFlag(
+      'web',
+      negatable: false,
+      help:
+          'Let the model look things up in Wikipedia when it needs to. This\n'
+          'sends search words, but not your chat, to Wikipedia.',
+    );
   }
 
   @override
@@ -487,8 +494,9 @@ class ChatCommand extends Command<int> {
   Future<int> run() async {
     final flock = await _flockFrom(this);
     await Future<void>.delayed(Duration(seconds: _positive(this, 'wait')));
-    final messages = [const ChatMessage(ChatRole.system, chatInstructions)];
+    final messages = <ChatMessage>[];
     final lines = stdin.transform(utf8.decoder).transform(const LineSplitter());
+    final wikipedia = Wikipedia();
     stderr.writeln('Type a message, or nothing to leave.');
     stderr.write('> ');
     await for (final line in lines) {
@@ -496,10 +504,16 @@ class ChatCommand extends Command<int> {
       messages.add(ChatMessage(ChatRole.user, line));
       final answer = StringBuffer();
       try {
-        final events = askFlock(
-          ChatRequest(messages),
-          byStrength(flock.workers),
-        );
+        final events = argResults!.flag('web')
+            ? askWithWeb(messages, byStrength(flock.workers), wikipedia)
+            : askFlock(
+                // The time is new for every question.
+                ChatRequest([
+                  ChatMessage(ChatRole.system, chatInstructions()),
+                  ...messages,
+                ]),
+                byStrength(flock.workers),
+              );
         await for (final event in events) {
           switch (event) {
             case ChatStarted(:final worker):
@@ -509,6 +523,12 @@ class ChatCommand extends Command<int> {
             case ChatText(:final text):
               answer.write(text);
               stdout.write(text);
+            case ChatSearching(:final query):
+              stderr.writeln('[searching for "$query"]');
+            case ChatSources(:final sources):
+              for (final (i, source) in sources.indexed) {
+                stderr.writeln('[${i + 1}] ${source.title}: ${source.url}');
+              }
           }
         }
         messages.add(ChatMessage(ChatRole.assistant, '$answer'));

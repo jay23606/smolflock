@@ -31,9 +31,12 @@ No subscription. No account. No data center. Your words stay on devices you own.
 
 ## Chat
 
-- **Private.** Your questions go to your own devices and nowhere else. Chats are kept
-  on the device where you write them.
+- **Private.** Your own devices answer your questions. Chats are kept on the device
+  where you write them.
 - **Offline.** A phone with a model answers without internet.
+- **Up to date, if you allow it.** The model decides when a question needs fresh facts,
+  looks them up in Wikipedia and shows its sources. It sends a few search words, not
+  your chat.
 - **Together.** The strongest device answers. If it leaves in the middle of a
   sentence, the next one takes over.
 
@@ -210,6 +213,8 @@ devices are similar. Next to a fast computer, one old phone adds little, and
 - A job is only text for a model. It is never run as code.
 - File names stay on your device.
 - Pictures and links in an answer are never loaded.
+- Nothing is looked up on the web until you allow it, and you always see what was
+  searched for.
 - Over the internet, a relay sees that devices meet and how much they send, but not
   what.
 
@@ -227,6 +232,7 @@ SmolFlock is young and moving quickly.
 | Sharing work, recovery, checks and retries | ✅ Ready |
 | Joining by code, finding devices, encryption | ✅ Ready |
 | Connecting over the internet | ✅ Tested, new |
+| Looking things up in Wikipedia | ✅ [Measured](docs/benchmarks.md#looking-things-up), new |
 | Summarize, translate, classify, extract | ✅ Ready |
 | Mac app | ✅ Tested |
 | Windows app | 🧪 Installs and starts in automated tests, needs testers |

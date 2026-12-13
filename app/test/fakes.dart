@@ -37,9 +37,12 @@ class FakePhone implements Phone {
 }
 
 class FakeEngine implements DisposableEngine, ChatEngine {
-  FakeEngine({this.reply = 'Hi', this.hold});
+  FakeEngine({this.reply = 'Hi', this.hold, this.modelBytes = 5, this.search});
 
   final String reply;
+
+  /// What it wants to search for, if it is big enough to be asked.
+  final String? search;
 
   /// Keeps an answer open until it completes.
   final Future<void>? hold;
@@ -56,13 +59,18 @@ class FakeEngine implements DisposableEngine, ChatEngine {
   }
 
   @override
-  int get modelBytes => 5;
+  final int modelBytes;
 
   @override
   Stream<String> chat(
     ChatRequest request, {
     required CancelToken cancel,
   }) async* {
+    if (request.messages.firstOrNull?.text.startsWith('Decide whether') ??
+        false) {
+      yield search == null ? 'NO' : 'SEARCH: $search';
+      return;
+    }
     asked = request;
     await _work();
     for (final word in reply.split(' ')) {

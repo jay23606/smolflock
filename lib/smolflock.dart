@@ -14,5 +14,6 @@ export 'src/scheduler.dart';
 export 'src/secure_channel.dart' show WrongFlockException;
 export 'src/skill.dart';
 export 'src/skill_run.dart';
+export 'src/web.dart' show WebSource, Wikipedia, askWithWeb, canDecide;
 export 'src/worker.dart';
 export 'src/worker_server.dart';

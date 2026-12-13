@@ -55,3 +55,42 @@ smolflock run summarize texts/*.txt --param sentences=2 --out results.jsonl \
 ```
 
 The first `run` uses only the phone. The second uses the Mac as well.
+
+## Looking things up
+
+**December 2026.** Chat with the web allowed. The models ran in `llama-server` on a Mac
+with M5, Q4_K_M.
+
+**Does the model know when to search?** 50 questions in five languages that we did not
+look at while writing the instructions: 20 that need fresh facts, 20 that do not, and 10
+follow-up questions such as "And how old is he?".
+
+| Model | Right |
+|---|---|
+| Gemma 4 E2B | 47 of 50 |
+| Qwen3.5 2B | 44 of 50 |
+
+Qwen3.5 0.8B decided no better than a coin in an earlier test, so SmolFlock does not let
+it search.
+
+**Is the answer right?** 20 questions about the news, sports, politicians, products and
+the date. We used many of them while building this, so expect somewhat worse results with
+yours.
+
+| Model | Right | Wrong | Found nothing useful |
+|---|---|---|---|
+| Gemma 4 E2B, with the text a computer gets | 18 | 0 | 2 |
+| Qwen3.5 2B, with the shorter text a phone gets | 12 | 4 | 4 |
+
+The small model mixed up facts that were next to each other: it named the wrong winner of
+a final, and a former chief as the current one. It sounds just as sure as when it is
+right, so look at the sources.
+
+**What it costs.** Reading the question and deciding took 0.1 to 0.2 seconds on the Mac,
+and 6 to 8 seconds with Qwen3.5 2B on a Pixel 6, for every message. Searching took 1 to 3
+seconds. We have not measured a complete answer with sources on a phone yet.
+
+```bash
+llama-server -m Qwen3.5-2B-Q4_K_M.gguf --port 8099 -c 4096 --reasoning off
+dart run tools/search_decisions.dart http://localhost:8099/v1
+```

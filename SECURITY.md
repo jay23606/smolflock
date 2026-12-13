@@ -16,9 +16,14 @@ Security tab of the GitHub repository.
   wrong answers that pass the checks.
 - **Someone who has the join code.** To shut them out, run
   `smolflock init --replace` and join your own devices again.
-- **Instructions hidden in your documents.** Text can trick a model into a wrong
-  answer. It cannot do more than that, because a model in SmolFlock has no access
-  to files, programs or the network.
+- **Instructions hidden in a text.** Your documents or a web page can trick a model
+  into a wrong answer. It cannot do much more than that: a model in SmolFlock has no
+  access to files or programs, and the only thing it can reach is a search in
+  Wikipedia, if you allow it.
+- **What you search for.** Nothing is looked up until you allow it. After that, the
+  model writes a few search words when a question needs them, and your device sends them
+  to Wikipedia. The words can tell what you are asking about, and Wikipedia sees your
+  internet address. The words are shown above each answer. The chat itself is not sent.
 - **Being noticed.** Others on the network can see that a flock exists and how
   much data it sends. If you connect over the internet, the relay sees this too, and
   the internet addresses of your devices.

@@ -10,7 +10,14 @@ import 'settings.dart';
 
 /// One message as it is shown and kept.
 class ChatTurn {
-  ChatTurn(this.role, this.text, {this.device, this.problem});
+  ChatTurn(
+    this.role,
+    this.text, {
+    this.device,
+    this.problem,
+    this.search,
+    this.sources = const [],
+  });
 
   final ChatRole role;
   String text;
@@ -21,11 +28,20 @@ class ChatTurn {
   /// Why there is no complete answer.
   String? problem;
 
+  /// What was searched for on the web, and what was found.
+  String? search;
+  List<({String title, String url})> sources;
+
   Map<String, Object?> toJson() => {
     'role': role.name,
     'text': text,
     'device': ?device,
     'problem': ?problem,
+    'search': ?search,
+    if (sources.isNotEmpty)
+      'sources': [
+        for (final s in sources) {'title': s.title, 'url': s.url},
+      ],
   };
 
   static ChatTurn fromJson(Object? json) {
@@ -36,6 +52,16 @@ class ChatTurn {
       message.text,
       device: map['device'] as String?,
       problem: map['problem'] as String?,
+      search: map['search'] as String?,
+      sources: [
+        if (map['sources'] case final List<Object?> sources)
+          for (final source in sources)
+            if (source case {
+              'title': final String title,
+              'url': final String url,
+            })
+              (title: title, url: url),
+      ],
     );
   }
 }
@@ -121,7 +147,9 @@ class FlockChat extends ChangeNotifier {
     required this.store,
     required this.settings,
     required this.partners,
-  }) : history = store.load();
+    Wikipedia? wikipedia,
+  }) : history = store.load(),
+       _wikipedia = wikipedia ?? Wikipedia();
 
   final ChatStore store;
   final Settings settings;
@@ -129,10 +157,19 @@ class FlockChat extends ChangeNotifier {
   /// Who can answer right now, the strongest first.
   final List<Worker> Function() partners;
 
+  final Wikipedia _wikipedia;
   final List<Conversation> history;
   Conversation _current = _newChat();
   StreamSubscription<ChatEvent>? _writing;
   Completer<void>? _answered;
+  Completer<bool>? _permission;
+
+  /// What the model wants to search for, while it waits for the permission.
+  String? get wantsToSearch => _wantsToSearch;
+  String? _wantsToSearch;
+
+  /// Whether a device here has a model that can decide when to search.
+  bool get canSearch => partners().any(canDecide);
 
   Conversation get current => _current;
   bool get isWriting => _writing != null;
@@ -158,6 +195,23 @@ class FlockChat extends ChangeNotifier {
   void choose(String? device) {
     settings.chatDevice = device;
     notifyListeners();
+  }
+
+  /// Answers the question whether the chat may use the web, or changes it later.
+  void allowWeb(bool value) {
+    settings.webSearch = value;
+    final permission = _permission;
+    _permission = null;
+    _wantsToSearch = null;
+    permission?.complete(value);
+    notifyListeners();
+  }
+
+  Future<bool> _mayISearch(String query) {
+    if (settings.webSearch case final decided?) return Future.value(decided);
+    _wantsToSearch = query;
+    notifyListeners();
+    return (_permission = Completer()).future;
   }
 
   void startNew() {
@@ -205,16 +259,25 @@ class FlockChat extends ChangeNotifier {
 
   Future<void> _answer() {
     final chat = _current;
-    final request = ChatRequest([
-      const ChatMessage(ChatRole.system, chatInstructions),
+    final messages = [
       for (final turn in chat.turns)
         if (turn.text.isNotEmpty) ChatMessage(turn.role, turn.text),
-    ]);
+    ];
+    final events = settings.webSearch == false
+        ? askFlock(
+            ChatRequest([
+              // The time is new for every question.
+              ChatMessage(ChatRole.system, chatInstructions()),
+              ...messages,
+            ]),
+            order,
+          )
+        : askWithWeb(messages, order, _wikipedia, allow: _mayISearch);
     final turn = ChatTurn(ChatRole.assistant, '');
     chat.turns.add(turn);
     _save(chat);
     final answered = _answered = Completer<void>();
-    _writing = askFlock(request, order).listen(
+    _writing = events.listen(
       (event) {
         switch (event) {
           case ChatStarted(:final worker):
@@ -223,6 +286,12 @@ class FlockChat extends ChangeNotifier {
               ..text = '';
           case ChatText(:final text):
             turn.text += text;
+          case ChatSearching(:final query):
+            turn.search = query;
+          case ChatSources(:final sources):
+            turn.sources = [
+              for (final s in sources) (title: s.title, url: '${s.url}'),
+            ];
         }
         notifyListeners();
       },
@@ -240,6 +309,10 @@ class FlockChat extends ChangeNotifier {
   void _finish() {
     if (_writing == null) return;
     _writing = null;
+    _wantsToSearch = null;
+    // Without an answer nothing is sent.
+    _permission?.complete(false);
+    _permission = null;
     final last = _current.turns.lastOrNull;
     if (last != null && last.role == ChatRole.assistant) {
       last.text = last.text.trim();

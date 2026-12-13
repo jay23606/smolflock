@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Knows the date and time.**
+- **Looks things up in Wikipedia** when a question needs fresh facts, if you allow it. The
+  model decides when, and the app shows what it searched for and its sources. Works in the
+  app and with `smolflock chat --web`, and needs a model of about 1 GB or more.
+
 ## 0.2.0 (2026-12-13)
 
 - **Chat**, in the app and with `smolflock chat`. The strongest device answers, and

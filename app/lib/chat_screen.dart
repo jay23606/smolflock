@@ -241,6 +241,8 @@ class _ChatScreenState extends State<ChatScreen> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
           child: Column(
             children: [
+              if (_chat.wantsToSearch case final query?)
+                _AskForWeb(query, onAnswer: _chat.allowWeb),
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: Brand.card,
@@ -250,6 +252,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
+                    if (canChat)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 6, 0, 6),
+                        child: _WebSwitch(_chat),
+                      ),
                     Expanded(
                       child: TextField(
                         controller: _text,
@@ -264,8 +271,8 @@ class _ChatScreenState extends State<ChatScreen> {
                               ? 'Ask anything'
                               : 'Choose a model first',
                           border: InputBorder.none,
-                          contentPadding: const EdgeInsets.fromLTRB(
-                            20,
+                          contentPadding: EdgeInsets.fromLTRB(
+                            canChat ? 6 : 20,
                             16,
                             8,
                             16,
@@ -305,6 +312,105 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Asks once whether search words may leave the devices of the user.
+class _AskForWeb extends StatelessWidget {
+  const _AskForWeb(this.query, {required this.onAnswer});
+
+  final String query;
+  final ValueChanged<bool> onAnswer;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+    decoration: BoxDecoration(
+      color: Brand.card,
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: Brand.sky),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.public_rounded, color: Brand.sky, size: 20),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Look this up in Wikipedia?',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'This would send the words “${query == 'NEWS' ? 'news of today' : query}” '
+          'to Wikipedia, but never your chat. If you allow it, SmolFlock '
+          'searches by itself when a question needs it.',
+          style: const TextStyle(color: Brand.mist, height: 1.45),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextButton(
+                onPressed: () => onAnswer(false),
+                child: const Text('Stay offline'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                onPressed: () => onAnswer(true),
+                child: const Text('Allow'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// Turns the web on and off.
+class _WebSwitch extends StatelessWidget {
+  const _WebSwitch(this.chat);
+
+  final FlockChat chat;
+
+  @override
+  Widget build(BuildContext context) {
+    final isOn = chat.settings.webSearch ?? false;
+    return IconButton(
+      tooltip: isOn ? 'Web search is on' : 'Web search is off',
+      isSelected: isOn,
+      color: isOn ? Brand.sky : Brand.mist,
+      onPressed: chat.isWriting
+          ? null
+          : () {
+              chat.allowWeb(!isOn);
+              ScaffoldMessenger.of(context)
+                ..clearSnackBars()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      isOn
+                          ? 'Web search is off. Nothing is looked up.'
+                          : chat.canSearch
+                          ? 'Web search is on. When a question needs it, a few '
+                                'words go to Wikipedia, but never your chat.'
+                          : 'Web search is on, but needs a bigger model than '
+                                'the smallest one.',
+                    ),
+                  ),
+                );
+            },
+      icon: Icon(isOn ? Icons.public_rounded : Icons.public_off_rounded),
     );
   }
 }
@@ -423,14 +529,41 @@ class _AnswerView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (turn.search case final search?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.travel_explore_rounded,
+                      size: 16,
+                      color: Brand.sky,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        search == 'NEWS'
+                            ? 'Looked up the news'
+                            : 'Looked up “$search”',
+                        style: const TextStyle(color: Brand.mist, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (turn.text.isEmpty && isWriting)
               Text(
-                turn.device == null
-                    ? 'Looking for a device'
-                    : '${turn.device} is thinking',
+                turn.device != null
+                    ? '${turn.device} is thinking'
+                    : turn.search == null
+                    ? 'Thinking'
+                    : turn.sources.isEmpty
+                    ? 'Searching'
+                    : 'Reading',
                 style: const TextStyle(color: Brand.mist, fontSize: 16),
               ),
             if (turn.text.isNotEmpty) _Markdown(turn.text),
+            if (!isWriting && turn.sources.isNotEmpty) _Sources(turn.sources),
             if (turn.problem case final problem? when problem != 'Stopped.')
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -475,6 +608,39 @@ class _AnswerView extends StatelessWidget {
           icon: const Icon(Icons.refresh_rounded),
         ),
     ],
+  );
+}
+
+/// Where an answer comes from. Nothing is opened or loaded: a tap copies the
+/// address.
+class _Sources extends StatelessWidget {
+  const _Sources(this.sources);
+
+  final List<({String title, String url})> sources;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final source in sources)
+          ActionChip(
+            tooltip: 'Copy the address',
+            avatar: const Icon(Icons.link_rounded, size: 16, color: Brand.sky),
+            label: Text(
+              source.title,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13),
+            ),
+            backgroundColor: Brand.card,
+            side: const BorderSide(color: Brand.line),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _copy(context, source.url),
+          ),
+      ],
+    ),
   );
 }
 
