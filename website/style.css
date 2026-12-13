@@ -199,5 +199,6 @@ footer { padding: 34px var(--side); color: var(--mist); font-size: 16px; }
 .legal h2 { font-size: 26px; margin: 46px 0 12px; }
 .legal .lead { margin: 30px 0 0; font-size: 21px; }
 .legal p + p { margin-top: 14px; }
-.legal ul { margin: 0; padding-left: 22px; }
+.legal ul, .legal ol { margin: 0; padding-left: 22px; }
 .legal li + li { margin-top: 10px; }
+.legal ol + p { margin-top: 14px; }
