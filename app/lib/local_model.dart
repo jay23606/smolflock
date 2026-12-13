@@ -192,6 +192,8 @@ class LocalChatWorker implements Worker {
   bool get isConnected => model.isReady;
   @override
   bool get canChat => model.isReady;
+  @override
+  List<Expert> get experts => const [];
 
   @override
   Stream<String> chat(ChatRequest request) async* {

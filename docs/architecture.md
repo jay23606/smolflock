@@ -12,6 +12,8 @@ The core is one Dart package. The same code runs inside the
 | `flock.dart` | The devices we can ask, and reconnecting to them |
 | `scheduler.dart` | Handing out jobs, leases, checks, retries, backups |
 | `skill.dart` | Reading skills, splitting input, checking answers |
+| `expert.dart` | What a model is good at, and finding the best device for a job |
+| `team.dart` | Planning a job with several experts, and passing on their results |
 | `engine.dart` | Connecting to a model |
 | `chat.dart` | Conversations, and choosing who answers |
 | `web.dart` | Deciding when to look something up, and finding the right text |
@@ -32,16 +34,32 @@ stops, its work stops.
 
 ## Decisions
 
-**The same abilities everywhere.** We do not give each device its own
-speciality. If a device can run a model that translates, so can the next one, and
-a specialist that goes offline takes its ability with it. A job carries its full
-prompt, so workers need a model but no skills.
+**Experts, with a general model behind them.** A phone has room for one small model,
+and a small model that does one thing is better at it than a small model that does
+everything. So devices may differ: one is good at math, another translates. We first
+decided against this, because a specialist that goes offline takes its ability with it.
+That is why every expert has a stand-in: if it leaves or fails, a general model does its
+part. [How to add an expert](experts.md).
+
+**An expert is data that travels.** A device tells the others what its model is good at
+and how to ask it. Whoever asks writes the complete prompt, so a device needs a model but
+no skills, and a new expert works at once for devices that have never heard of it.
+
+**Everybody sees the whole job.** Giving each expert only its own line looks tidy, but
+loses what connects the parts: prices, rules, names. Gemma 4 E2B fell from 32 to 19 of 32
+jobs that way ([measured](benchmarks.md#a-team-of-experts-against-one-model)). So each
+expert gets the job and the results so far. Only a translator sees nothing but the text.
+
+**Plans are checked by rules.** A small model plans surprisingly well, but invents steps
+and changes questions. We do not trust it with what we can know: the exact words of the
+user in quotes, the question for the calculator, and which steps make no sense.
 
 **We do not split one model across devices.** Each generated token would have to
 visit every device in turn, so four hops of 100 ms would cap the speed at 2.5
 tokens per second before any computing. [prima.cpp](https://arxiv.org/abs/2504.08791),
 which does split models over Wi-Fi, also runs small models on the single best
-device.
+device. It may still make sense between two or three computers at home, for a model that
+fits on none of them.
 
 **Trusted devices only.** A worker reads the jobs it runs. Working with strangers
 would need protection against reading, cheating and fake identities, and none of
@@ -55,7 +73,7 @@ certain about what it covers.
 Giving a device its next job when it finishes the last one needs no estimate.
 
 **One device writes a whole chat answer.** Splitting an answer would make it slower and
-not better. The device with the biggest model is asked first, and the next one only if
+not better. Only `smolflock team` uses several. The device with the biggest model is asked first, and the next one only if
 it is busy or leaves.
 
 **The model decides when to search, in a step of its own.** Large models are given tools

@@ -1,10 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import 'job.dart';
+import 'yaml_folder.dart';
 
 /// Something the flock can do, described in one `skill.yaml` file.
 ///
@@ -14,6 +13,7 @@ class Skill {
   Skill._({
     required this.name,
     required this.description,
+    required this.ability,
     required this.system,
     required this.prompt,
     required this.split,
@@ -28,6 +28,9 @@ class Skill {
 
   final String name;
   final String description;
+
+  /// Which expert should do it, such as `translate`.
+  final String ability;
   final String system;
   final String prompt;
   final SplitBy split;
@@ -46,75 +49,48 @@ class Skill {
   final List<_Check> _checks;
 
   static Skill parse(String source) {
-    final YamlMap yaml;
-    try {
-      final Object? loaded = loadYaml(source);
-      if (loaded is! YamlMap) {
-        throw const FormatException('skill.yaml must contain fields.');
-      }
-      yaml = loaded;
-    } on YamlException catch (e) {
-      throw FormatException('skill.yaml is not valid YAML: ${e.message}');
+    final yaml = YamlFields.parse(source, 'skill.yaml', const {
+      'name', 'description', 'ability', 'system', 'prompt', 'split', //
+      'max_words', 'join', 'finish', 'max_tokens', 'temperature', 'params',
+      'checks',
+    });
+    final name = yaml.name();
+    final ability = yaml.read<String>('ability') ?? generalAbility;
+    if (!isPlainName(ability)) {
+      throw FormatException('"$ability" is not a valid ability.');
     }
-    const known = {
-      'name', 'description', 'system', 'prompt', 'split', 'max_words', //
-      'join', 'finish', 'max_tokens', 'temperature', 'params', 'checks',
-    };
-    for (final field in yaml.keys) {
-      if (!known.contains(field)) {
-        throw FormatException(
-          'Unknown field "$field". Known fields: ${known.join(', ')}.',
-        );
-      }
-    }
-    T? read<T extends Object>(String field) => switch (yaml[field]) {
-      null => null,
-      final T value => value,
-      final other => throw FormatException(
-        '"$field" has the wrong kind of value: $other',
-      ),
-    };
-    String need(String field) =>
-        read<String>(field) ??
-        (throw FormatException('skill.yaml needs "$field".'));
-
-    final name = need('name');
-    if (!RegExp(r'^[a-z][a-z0-9-]*$').hasMatch(name)) {
-      throw FormatException(
-        '"$name" is not a valid name: use a-z, 0-9 and dashes.',
-      );
-    }
-    final prompt = need('prompt');
+    final prompt = yaml.need<String>('prompt');
     if (!prompt.contains('{{input}}')) {
       throw const FormatException('"prompt" must contain {{input}}.');
     }
-    final finish = read<String>('finish');
+    final finish = yaml.read<String>('finish');
     if (finish != null && !finish.contains('{{input}}')) {
       throw const FormatException('"finish" must contain {{input}}.');
     }
-    final split = read<String>('split') ?? 'none';
+    final split = yaml.read<String>('split') ?? 'none';
     return Skill._(
       name: name,
-      description: need('description'),
-      system: read<String>('system')?.trim() ?? '',
+      ability: ability,
+      description: yaml.need<String>('description'),
+      system: yaml.read<String>('system')?.trim() ?? '',
       prompt: prompt.trim(),
       split:
           SplitBy.values.asNameMap()[split] ??
           (throw FormatException(
             '"split" must be one of ${SplitBy.values.asNameMap().keys.join(', ')}.',
           )),
-      maxWords: read<int>('max_words') ?? 600,
-      joinWith: read<String>('join') ?? '\n',
+      maxWords: yaml.read<int>('max_words') ?? 600,
+      joinWith: yaml.read<String>('join') ?? '\n',
       finish: finish?.trim(),
-      maxTokens: read<int>('max_tokens') ?? 512,
-      temperature: read<num>('temperature')?.toDouble() ?? 0.2,
+      maxTokens: yaml.read<int>('max_tokens') ?? 512,
+      temperature: yaml.read<num>('temperature')?.toDouble() ?? 0.2,
       defaults: {
         for (final MapEntry(:key, :value)
-            in (read<YamlMap>('params') ?? YamlMap()).entries)
+            in (yaml.read<YamlMap>('params') ?? YamlMap()).entries)
           '$key': value == null ? null : '$value',
       },
       checks: [
-        for (final check in read<YamlList>('checks') ?? YamlList())
+        for (final check in yaml.read<YamlList>('checks') ?? YamlList())
           _Check.parse(check),
       ],
     );
@@ -180,15 +156,12 @@ class Skill {
     String input,
     Map<String, String> values,
   ) {
-    // One pass, so text inside the input is never treated as a placeholder.
-    String fill(String text, {String? input}) => text.replaceAllMapped(
-      RegExp(r'\{\{(\w+)\}\}'),
-      (m) => m[1] == 'input' && input != null
-          ? input
-          : values[m[1]] ??
-                (throw FormatException(
-                  'The skill "$name" uses {{${m[1]}}} but does not define it.',
-                )),
+    String fill(String text, {String? input}) => fillTemplate(
+      text,
+      {...values, 'input': ?input},
+      missing: (key) => throw FormatException(
+        'The skill "$name" uses {{$key}} but does not define it.',
+      ),
     );
     final checks = [for (final check in _checks) check.fill(fill)];
     return Job(
@@ -197,6 +170,8 @@ class Skill {
       prompt: fill(template, input: input),
       maxTokens: maxTokens,
       temperature: temperature,
+      ability: ability,
+      parts: {...values, 'text': input},
       check: (answer) => [
         if (answer.trim().isEmpty)
           'the answer is empty'
@@ -332,49 +307,7 @@ class _Check {
 }
 
 /// Loads skills from folders that each contain a `skill.yaml`.
-class SkillLibrary {
-  SkillLibrary(this.directories);
-
-  /// Searched in order; the first skill with a name wins.
-  final List<Directory> directories;
-
-  /// All skills, sorted by name.
-  List<Skill> all() {
-    final skills = <String, Skill>{};
-    for (final directory in directories) {
-      if (!directory.existsSync()) continue;
-      for (final folder in directory.listSync().whereType<Directory>()) {
-        final file = File(p.join(folder.path, 'skill.yaml'));
-        if (!file.existsSync()) continue;
-        final Skill skill;
-        try {
-          skill = Skill.parse(file.readAsStringSync());
-        } on FormatException catch (e) {
-          throw FormatException('${file.path}: ${e.message}');
-        }
-        if (skill.name != p.basename(folder.path)) {
-          throw FormatException(
-            '${file.path}: the folder must be named "${skill.name}".',
-          );
-        }
-        skills.putIfAbsent(skill.name, () => skill);
-      }
-    }
-    return skills.values.toList()..sort((a, b) => a.name.compareTo(b.name));
-  }
-
-  Skill find(String name) {
-    final skills = all();
-    if (skills.isEmpty) {
-      throw FormatException(
-        'No skills found. Looked in:\n'
-        '${directories.map((d) => '  ${d.path}').join('\n')}',
-      );
-    }
-    return skills.where((s) => s.name == name).firstOrNull ??
-        (throw FormatException(
-          'There is no skill "$name". '
-          'Available: ${skills.map((s) => s.name).join(', ')}.',
-        ));
-  }
+class SkillLibrary extends YamlLibrary<Skill> {
+  SkillLibrary(super.directories)
+    : super(what: 'skill', parse: Skill.parse, nameOf: (skill) => skill.name);
 }

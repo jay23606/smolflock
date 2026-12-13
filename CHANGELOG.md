@@ -1,5 +1,12 @@
 # Changelog
 
+## Not released yet
+
+- **[Experts](docs/experts.md).** A device can say what its model is good at, and gets the
+  jobs that fit. Anyone can add an expert with one small text file.
+- **`smolflock team`** lets several experts do one job together.
+- `smolflock run translate` uses a translation model if there is one in your flock.
+
 ## 0.3.0 (2026-12-13)
 
 - **Updates itself.** The app tells you when there is a new version, and one tap installs

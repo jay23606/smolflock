@@ -177,6 +177,15 @@ smolflock run classify reviews.txt --param labels="positive, negative, neutral"
 smolflock run extract contacts.txt --param fields="name, city, email"
 ```
 
+**5. Or build a team of experts.** Lend a math model on one device and a translator on
+another. They do jobs together that none of them can do alone.
+[How it works](docs/experts.md).
+
+```bash
+smolflock experts
+smolflock team "7 boxes for 550 taka each: what do they cost? Tell Rina in Bengali."
+```
+
 Other devices are found automatically. Add `--url` or `--cmd` and the device you
 are sitting at helps too.
 
@@ -189,8 +198,9 @@ are sitting at helps too.
 - **Devices pull work.** Each takes its next job when it finishes the last, so
   fast devices naturally do more.
 - **Every job has a lease.** A device that goes silent loses the job to another.
-- **Skills travel with the job.** No device is "the translation phone", so losing
-  one never loses an ability.
+- **Skills travel with the job.** A device needs a model, and nothing else.
+- **Experts have a stand-in.** If the translation phone leaves, a general model takes
+  over.
 - **Idle devices race the slowest job**, so one slow phone does not hold everyone
   up.
 
@@ -240,6 +250,7 @@ SmolFlock is young and moving quickly.
 | Connecting over the internet | ✅ Tested, new |
 | Looking things up in Wikipedia | ✅ [Measured](docs/benchmarks.md#looking-things-up), new |
 | Summarize, translate, classify, extract | ✅ Ready |
+| [Teams of experts](docs/experts.md), on the command line | 🧪 [Measured](docs/benchmarks.md#a-real-team-of-experts) on one computer, needs testers with several phones |
 | Mac app | ✅ Tested |
 | Windows app | 🧪 Installs and starts in automated tests, needs testers |
 | macOS command line, with the built-in Apple model | ✅ Tested |
@@ -269,8 +280,8 @@ here](docs/benchmarks.md). See also the [roadmap](docs/roadmap.md).
 - **Pick a [good first issue](https://github.com/zamansheikh/smolflock/labels/good%20first%20issue).**
   They are small and say where to look. Many
   [need no code](https://github.com/zamansheikh/smolflock/labels/no%20code%20needed).
-- **Write a skill.** It is one small text file and needs no programming.
-  [Start here](docs/skills.md).
+- **Write a skill** or **add an expert.** Each is one small text file and needs no
+  programming. Start here: [skills](docs/skills.md), [experts](docs/experts.md).
 - **Test it** on your devices and tell us what broke.
 - **Know on-device AI, networking or security?** We would love your help.
 

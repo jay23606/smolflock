@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:math';
 
 import 'engine.dart';
+import 'expert.dart';
 import 'job.dart';
 import 'worker.dart';
 
@@ -109,6 +110,8 @@ typedef RunEvent = ({String message, int finished, int total});
 ///
 /// - **Devices pull work.** A device gets its next job when it finishes one,
 ///   so a fast device does more and nobody has to guess speeds.
+/// - **Experts.** A job goes to the devices that are good at it, if there are
+///   any, and the best free one comes first.
 /// - **Leases.** If a device goes silent, its job goes to another one.
 /// - **Checks.** A bad answer is retried, on another device if there is one.
 /// - **Backups.** When nothing is left to hand out, idle devices repeat the
@@ -233,9 +236,9 @@ class _Run {
     for (var progress = true; progress;) {
       progress = false;
       for (final worker in ready) {
-        final load = _tries.where((t) => t.worker.id == worker.id).length;
-        if (load >= worker.slots) continue;
-        final task = _nextFor(worker, workers) ?? _slowestFor(worker);
+        if (!_isFree(worker)) continue;
+        final task =
+            _nextFor(worker, workers, ready) ?? _slowestFor(worker, workers);
         if (task == null) continue;
         _try(task, worker);
         progress = true;
@@ -253,18 +256,51 @@ class _Run {
     _finishIfDone();
   }
 
-  _Task? _nextFor(Worker worker, List<Worker> workers) {
+  bool _isFree(Worker worker) =>
+      _tries.where((t) => t.worker.id == worker.id).length < worker.slots;
+
+  /// The devices that may do [task] now, the best first.
+  List<Worker> _candidates(_Task task, List<Worker> workers) {
+    final ability = task.job.ability;
+    final able = [
+      for (final w in workers)
+        if (w.can(ability) || w.isGeneral) w,
+    ];
+    final pool = able.isEmpty ? workers : able;
+    // Prefer a device that has not failed this job, if there is one.
+    final fresh = [
+      for (final w in pool)
+        if (!task.avoid.contains(w.id)) w,
+    ];
+    return suited(ability, fresh.isEmpty ? pool : fresh);
+  }
+
+  _Task? _nextFor(Worker worker, List<Worker> workers, List<Worker> ready) {
+    // Jobs that nobody has tried yet only differ in the ability they take.
+    final notMine = <String>{};
     for (final task in _queue) {
-      // Prefer a device that has not failed this job, if there is one.
-      final othersLeft = workers.any((w) => !task.avoid.contains(w.id));
-      if (task.avoid.contains(worker.id) && othersLeft) continue;
+      final ability = task.job.ability;
+      if (task.avoid.isEmpty && notMine.contains(ability)) continue;
+      final candidates = _candidates(task, workers);
+      final isMine =
+          candidates.any((w) => w.id == worker.id) &&
+          !candidates.any(
+            (w) =>
+                w.scoreFor(ability) > worker.scoreFor(ability) &&
+                ready.contains(w) &&
+                _isFree(w),
+          );
+      if (!isMine) {
+        if (task.avoid.isEmpty) notMine.add(ability);
+        continue;
+      }
       _queue.remove(task);
       return task;
     }
     return null;
   }
 
-  _Task? _slowestFor(Worker worker) {
+  _Task? _slowestFor(Worker worker, List<Worker> workers) {
     if (!options.backups || _queue.isNotEmpty || _durations.isEmpty) {
       return null;
     }
@@ -275,6 +311,7 @@ class _Run {
       if (t.task.active.length == 1 &&
           t.worker.id != worker.id &&
           !t.task.avoid.contains(worker.id) &&
+          _candidates(t.task, workers).any((w) => w.id == worker.id) &&
           t.watch.elapsed > slow &&
           t.watch.elapsed > (slowest?.watch.elapsed ?? Duration.zero)) {
         slowest = t;
@@ -294,7 +331,7 @@ class _Run {
     final Attempt attempt;
     try {
       attempt = worker.start(
-        task.job,
+        worker.expertFor(task.job.ability)?.fit(task.job) ?? task.job,
         seed: _random.nextInt(1 << 31),
         lease: options.lease,
       );

@@ -20,8 +20,10 @@ Future<void> main(List<String> arguments) async {
         ..addCommand(ServeCommand())
         ..addCommand(DevicesCommand())
         ..addCommand(SkillsCommand())
+        ..addCommand(ExpertsCommand())
         ..addCommand(ChatCommand())
         ..addCommand(RunCommand())
+        ..addCommand(TeamCommand())
         ..addCommand(RelayCommand())
         ..addCommand(DemoCommand());
   try {
@@ -235,6 +237,13 @@ class ServeCommand extends Command<int> {
         defaultsTo: Platform.localHostname.split('.').first,
       )
       ..addOption('port', help: 'The port to listen on.', defaultsTo: '47475')
+      ..addMultiOption(
+        'expert',
+        help:
+            'What your model is, so that it gets the jobs it is good at.\n'
+            'See "smolflock experts". Can be repeated.',
+      )
+      ..addOption('experts', help: 'A folder with your own experts.')
       ..addFlag(
         'announce',
         defaultsTo: true,
@@ -251,9 +260,16 @@ class ServeCommand extends Command<int> {
   Future<int> run() async {
     final engine = _engineFrom(this);
     if (engine == null) usageException('Choose a model with --url or --cmd.');
+    final library = ExpertLibrary(
+      await _folders('experts', argResults!.option('experts')),
+    );
+    final experts = [
+      for (final name in argResults!.multiOption('expert')) library.find(name),
+    ];
     final key = await _loadKey();
     final server = WorkerServer(
       key: key,
+      experts: experts,
       relay: _relayFrom(this, key),
       engine: engine,
       name: argResults!.option('name')!,
@@ -264,7 +280,9 @@ class ServeCommand extends Command<int> {
     );
     await server.start();
     stdout.writeln(
-      '${server.name} is lending ${engine.name} on port ${server.boundPort}. '
+      '${server.name} is lending '
+      '${experts.isEmpty ? engine.name : experts.map((e) => e.name).join(', ')} '
+      'on port ${server.boundPort}. '
       'Press Ctrl+C to stop.',
     );
     await ProcessSignal.sigint.watch().first;
@@ -411,6 +429,9 @@ class DevicesCommand extends Command<int> {
         '${w.slots} ${w.slots == 1 ? 'job' : 'jobs'} at a time'
         '${w is RemoteWorker && w.isRemote ? ', over the internet' : ''}',
       );
+      for (final expert in w.experts) {
+        stdout.writeln('${' ' * 23}${expert.name}: ${_abilities(expert)}');
+      }
     }
     if (workers.isEmpty) {
       stdout.writeln(
@@ -426,23 +447,27 @@ class DevicesCommand extends Command<int> {
   }
 }
 
-Future<SkillLibrary> _library(String? extra) async {
+/// Where skills or experts are: the folder of the user first, then ours.
+Future<List<Directory>> _folders(String what, String? extra) async {
   final package = await Isolate.resolvePackageUri(
     Uri.parse('package:smolflock/smolflock.dart'),
   );
   final exeFolder = p.dirname(Platform.resolvedExecutable);
-  return SkillLibrary([
+  return [
     if (extra != null) Directory(extra),
-    Directory(p.join(_keyFile.parent.path, 'skills')),
+    Directory(p.join(_keyFile.parent.path, what)),
     if (package != null)
-      Directory(p.join(p.dirname(p.dirname(package.toFilePath())), 'skills')),
+      Directory(p.join(p.dirname(p.dirname(package.toFilePath())), what)),
     // Next to a compiled program, or next to its bin folder.
     if (package == null) ...[
-      Directory(p.join(exeFolder, 'skills')),
-      Directory(p.join(p.dirname(exeFolder), 'skills')),
+      Directory(p.join(exeFolder, what)),
+      Directory(p.join(p.dirname(exeFolder), what)),
     ],
-  ]);
+  ];
 }
+
+Future<SkillLibrary> _library(String? extra) async =>
+    SkillLibrary(await _folders('skills', extra));
 
 void _addSkillsOption(Command<int> command) => command.argParser.addOption(
   'skills',
@@ -468,6 +493,42 @@ class SkillsCommand extends Command<int> {
       ].join(' ');
       stdout.writeln('${s.name.padRight(12)} ${s.description}');
       if (params.isNotEmpty) stdout.writeln('${' ' * 13}$params');
+    }
+    return 0;
+  }
+}
+
+String _abilities(Expert expert) => [
+  for (final MapEntry(:key, :value) in expert.abilities.entries)
+    value == 0 ? key : '$key $value',
+].join(', ');
+
+class ExpertsCommand extends Command<int> {
+  ExpertsCommand() {
+    argParser.addOption('experts', help: 'A folder with your own experts.');
+  }
+
+  @override
+  final name = 'experts';
+  @override
+  final description =
+      'List models that are good at something.\n\n'
+      'The numbers say how well they did in our exam, from 0 to 100.';
+
+  @override
+  Future<int> run() async {
+    final library = ExpertLibrary(
+      await _folders('experts', argResults!.option('experts')),
+    );
+    for (final expert in library.all()) {
+      stdout.writeln('${expert.name.padRight(16)} ${_abilities(expert)}');
+      stdout.writeln('${' ' * 17}${expert.description}');
+      if (expert.model case final model?) {
+        stdout.writeln(
+          '${' ' * 17}${model.size}, ${model.license}\n'
+          '${' ' * 17}${model.url}',
+        );
+      }
     }
     return 0;
   }
@@ -644,6 +705,102 @@ class RunCommand extends Command<int> {
     if (!quiet) report.runs.forEach(_printReport);
     final failed = report.documents.any((d) => d.outcome == Outcome.failed);
     return failed ? 1 : 0;
+  }
+}
+
+class TeamCommand extends Command<int> {
+  TeamCommand() {
+    _addFlockOptions(this);
+    argParser
+      ..addFlag(
+        'json',
+        negatable: false,
+        help: 'Write the steps and their results as JSON.',
+      )
+      ..addFlag('quiet', negatable: false, help: 'Do not show progress.');
+  }
+
+  @override
+  final name = 'team';
+  @override
+  final description =
+      'Let the experts of your flock do one job together.\n\n'
+      'One device splits the job into steps. Each step goes to the device with\n'
+      'the best expert for it, which sees the whole job and what is already\n'
+      'done. Reads standard input if there is no text.';
+  @override
+  final invocation = 'smolflock team "<what to do>"';
+
+  @override
+  Future<int> run() async {
+    final args = argResults!;
+    final job =
+        (args.rest.isEmpty
+                ? await utf8.decodeStream(stdin)
+                : args.rest.join(' '))
+            .trim();
+    if (job.isEmpty) usageException('Say what to do.');
+    void say(String message) {
+      if (!args.flag('quiet')) stderr.writeln(message);
+    }
+
+    final flock = await _flockFrom(this);
+    await Future<void>.delayed(Duration(seconds: _positive(this, 'wait')));
+    final json = args.flag('json');
+    final report = await runTeam(
+      job: job,
+      scheduler: Scheduler(
+        workers: () => flock.workers,
+        changes: flock.changes,
+      ),
+      onEvent: (event) {
+        switch (event) {
+          case TeamPlanned(:final steps, :final by):
+            if (steps.length == 1) {
+              say('One device is enough: ${steps.single.ability}');
+            } else {
+              say('The plan of $by:');
+              for (final (i, step) in steps.indexed) {
+                say('  ${i + 1}. $step');
+              }
+            }
+          case TeamStepDone(:final number, :final result):
+            final worker = result.job.worker;
+            say(
+              '\n[$number] ${result.step.ability}'
+              '${worker == null ? '' : ', by $worker'}'
+              '${result.job.outcome == Outcome.passed ? '' : ', please check: '
+                        '${result.job.problems.join('; ')}'}',
+            );
+            if (!json) stdout.writeln(result.text);
+          case TeamNote(:final message):
+            say('  $message');
+        }
+      },
+    );
+    await flock.close();
+    if (json) {
+      stdout.writeln(
+        jsonEncode({
+          'seconds': report.elapsed.inMilliseconds / 1000,
+          'steps': [
+            for (final step in report.steps)
+              {'ability': step.ability, 'text': step.text, 'to': ?step.to},
+          ],
+          'results': [
+            for (final r in report.results)
+              {
+                'outcome': r.job.outcome.name,
+                'device': ?r.job.worker,
+                'text': r.text,
+                'result': ?r.result,
+                if (r.job.problems.isNotEmpty) 'problems': r.job.problems,
+              },
+          ],
+        }),
+      );
+    }
+    return report.isComplete ? 0 : 1;
   }
 }
 
