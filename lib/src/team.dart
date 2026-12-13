@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'chat.dart';
 import 'engine.dart';
 import 'expert.dart';
 import 'job.dart';
@@ -55,11 +57,27 @@ class TeamReport {
 
 sealed class TeamEvent {}
 
+/// [device] starts to split the job into steps.
+class TeamPlanning extends TeamEvent {
+  TeamPlanning(this.device);
+  final String device;
+}
+
 /// The job is split into [steps]; [by] did that, or nobody if it was not needed.
 class TeamPlanned extends TeamEvent {
   TeamPlanned(this.steps, this.by);
   final List<TeamStep> steps;
   final String? by;
+}
+
+/// [device] works on a step. It is another one than before if that one left or
+/// gave a bad answer.
+class TeamStepStarted extends TeamEvent {
+  TeamStepStarted(this.number, this.device);
+
+  /// Starts at 1.
+  final int number;
+  final String device;
 }
 
 class TeamStepDone extends TeamEvent {
@@ -88,14 +106,127 @@ Future<TeamReport> runTeam({
   void Function(TeamEvent event)? onEvent,
   CancelToken? cancel,
 }) async {
-  final watch = Stopwatch()..start();
-  Future<JobResult> run(Job job) async => (await scheduler.run(
-    [job],
-    cancel: cancel,
-    onEvent: (e) => onEvent?.call(TeamNote(e.message)),
-  )).results.single;
+  final run = _Runner(scheduler, onEvent, cancel);
+  final (steps, by) = await planTeam(job, scheduler.workers(), run.plan);
+  return _work(job, steps, by, run);
+}
 
-  var (steps, by) = await planTeam(job, scheduler.workers(), run);
+/// Like [askFlock] or `askWithWeb`, which is [alone], but experts do it together
+/// if the last message needs them.
+///
+/// Planning takes a while on a phone, so a message that has nothing to do with
+/// the experts of this flock goes to [alone] at once.
+Stream<ChatEvent> askWithTeam(
+  List<ChatMessage> conversation, {
+  required Scheduler scheduler,
+  required Stream<ChatEvent> Function() alone,
+}) async* {
+  if (!mayNeedTeam(conversation, scheduler.workers())) {
+    yield* alone();
+    return;
+  }
+  final cancel = CancelToken();
+  final events = StreamController<ChatEvent>();
+  final run = _Runner(scheduler, (e) => events.add(ChatTeam(e)), cancel);
+  var isDone = false;
+
+  Future<void> work() async {
+    final job = conversation.last.text;
+    final (steps, by) = await planTeam(job, scheduler.workers(), run.plan);
+    // An ordinary question, after all.
+    if (steps.length == 1 && steps.single.ability == generalAbility) return;
+    final report = await _work(_withContext(conversation), steps, by, run);
+    isDone = report.isComplete;
+  }
+
+  try {
+    unawaited(
+      work().then((_) {}, onError: events.addError).whenComplete(events.close),
+    );
+    yield* events.stream;
+  } finally {
+    cancel.cancel();
+  }
+  // One device is better than half an answer.
+  if (!isDone) yield* alone();
+}
+
+/// Whether the last message may need an expert that is better than the device
+/// which would answer alone. A guess from the words, because asking a model
+/// takes many seconds on a phone.
+bool mayNeedTeam(List<ChatMessage> conversation, List<Worker> workers) {
+  final text = conversation.last.text;
+  // "And now in German" needs what was said before, which planners do not see.
+  if (conversation.length > 1 && text.length < 60) return false;
+  final alone = byStrength(workers).firstOrNull;
+  if (alone == null) return false;
+  final abilities = {
+    for (final worker in workers)
+      for (final expert in worker.experts) ...expert.abilities.keys,
+  }..removeAll(const {planAbility, generalAbility});
+  return abilities.any(
+    (ability) =>
+        suited(ability, workers).first.id != alone.id &&
+        switch (ability) {
+          'math' => numbersIn(text).length > 1,
+          'translate' => mentionsLanguage(text),
+          'code' => _codeWords.hasMatch(text),
+          // We do not know its words, so a model has to decide.
+          _ => true,
+        },
+  );
+}
+
+final _codeWords = RegExp(
+  r'```|\b(?:code|coding|function|script|program|programming|algorithm|regex'
+  r'|bug|python|javascript|typescript|java|kotlin|swift|dart|flutter|rust|php'
+  r'|sql|html|css|bash)\b|\bc(?:\+\+|#)|কোড|প্রোগ্রাম|পাইথন',
+  caseSensitive: false,
+);
+
+/// The last message, with the beginning of what was said before.
+String _withContext(List<ChatMessage> conversation) {
+  final job = conversation.last.text;
+  final before = [
+    for (final m in conversation.reversed.skip(1).take(4))
+      '${m.role == ChatRole.user ? 'User' : 'Assistant'}: '
+          '${_shorten(m.text, 100)}',
+  ].reversed;
+  return before.isEmpty
+      ? job
+      : 'Earlier in this conversation:\n${before.join('\n')}\n\nNow:\n$job';
+}
+
+/// Runs the jobs of a team one after the other, and tells what happens.
+class _Runner {
+  _Runner(this.scheduler, this.onEvent, this.cancel);
+
+  final Scheduler scheduler;
+  final void Function(TeamEvent event)? onEvent;
+  final CancelToken? cancel;
+  final watch = Stopwatch()..start();
+
+  Future<JobResult> call(Job job, {void Function(Worker by)? onStart}) async =>
+      (await scheduler.run(
+        [job],
+        cancel: cancel,
+        onEvent: (e) => onEvent?.call(TeamNote(e.message)),
+        onStart: (_, worker) => onStart?.call(worker),
+      )).results.single;
+
+  Future<JobResult> plan(Job job) =>
+      call(job, onStart: (by) => onEvent?.call(TeamPlanning(by.name)));
+}
+
+/// Does the [steps], one after the other, because each one may need the last.
+Future<TeamReport> _work(
+  String job,
+  List<TeamStep> planned,
+  String? by,
+  _Runner run,
+) async {
+  final _Runner(:scheduler, :onEvent) = run;
+  var steps = planned;
 
   // An expert that does not know the language of the user gets the job in
   // English, if somebody here can translate it.
@@ -137,6 +268,7 @@ Future<TeamReport> runTeam({
         results,
         experts,
       ),
+      onStart: (by) => onEvent?.call(TeamStepStarted(i + 1, by.name)),
     );
     final result = TeamStepResult(
       step,
@@ -147,7 +279,7 @@ Future<TeamReport> runTeam({
     onEvent?.call(TeamStepDone(i + 1, result));
     if (done.outcome == Outcome.failed) break;
   }
-  return TeamReport(steps, results, watch.elapsed);
+  return TeamReport(steps, results, run.watch.elapsed);
 }
 
 // ------------------------------------------------------------------ planning
@@ -319,7 +451,8 @@ bool _isBare(TeamStep step, List<TeamStep> steps) {
       const {'math', 'code'}.contains(steps[from].ability);
 }
 
-/// Gives the translators the words of the user where there are any.
+/// Gives the translators the words of the user where there are any, and the
+/// language that the user named.
 ///
 /// Small planners often write "Write the message in Bengali" instead of the
 /// message, and then the translator translates exactly that.
@@ -329,23 +462,31 @@ List<TeamStep> _withExactTexts(String job, List<TeamStep> steps) {
       (m[1] ?? m[2])!,
   ];
   final inJob = quotes(job);
+  // The language is also in the words of the user.
+  final asked = languagesNamedIn(job);
+  final isOnlyOne =
+      asked.length == 1 && steps.where((s) => s.to != null).length == 1;
   return [
     for (final (i, step) in steps.indexed)
-      if (step.to == null ||
-          // The text is what another expert writes.
-          _reference.stringMatch(step.text) == step.text &&
-              !(_isBare(step, steps) && inJob.length == 1))
+      if (step.to == null)
         step
       else
         TeamStep(
           step.ability,
-          _filled(
-            inJob.length == 1
-                ? inJob.single
-                : quotes(step.text).firstOrNull ?? step.text,
-            steps.take(i).toList().lastIndexWhere((s) => s.ability == 'math'),
-          ),
-          to: step.to,
+          // The text may be what another expert writes.
+          _reference.stringMatch(step.text) == step.text &&
+                  !(_isBare(step, steps) && inJob.length == 1)
+              ? step.text
+              : _filled(
+                  inJob.length == 1
+                      ? inJob.single
+                      : quotes(step.text).firstOrNull ?? step.text,
+                  steps
+                      .take(i)
+                      .toList()
+                      .lastIndexWhere((s) => s.ability == 'math'),
+                ),
+          to: isOnlyOne ? languageName(asked.single) : step.to,
         ),
   ];
 }
@@ -370,7 +511,7 @@ List<String> _planProblems(
   if (steps.isNotEmpty &&
       abilities.contains('translate') &&
       steps.every((s) => s.ability == 'math' || s.ability == 'code') &&
-      languagesNamedIn(job).isNotEmpty)
+      languagesNamedIn(job).any((code) => code != 'en'))
     'nobody writes in ${languagesNamedIn(job).map(languageName).join(', ')}',
   if (steps.length > _maxSteps) 'the plan has ${steps.length} steps',
   for (final (i, step) in steps.indexed) ...[
@@ -518,7 +659,13 @@ Job _jobFor(
       id: _idOf(index, step),
       text: text,
       to: to,
-      check: (answer) => _problems(step, answer, needed, experts),
+      check: (answer) sync* {
+        yield* _problems(step, answer, needed, experts);
+        // Translators know more texts from India than from Bangladesh.
+        if (_taka.hasMatch(text) && _rupees.hasMatch(answer)) {
+          yield 'taka are not rupees';
+        }
+      },
     );
   } else if (steps.length == 1) {
     task = job;
@@ -576,6 +723,9 @@ Job _translation({
     ],
   );
 }
+
+final _taka = RegExp(r'টাকা|\btaka\b', caseSensitive: false);
+final _rupees = RegExp(r'\brupees?\b|रुपय|रुपये', caseSensitive: false);
 
 Iterable<String> _problems(
   TeamStep step,

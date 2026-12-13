@@ -130,12 +130,14 @@ class Scheduler {
   final Stream<void> changes;
   final SchedulerOptions options;
 
-  /// Does all [jobs]. After [cancel], the unfinished ones count as failed.
+  /// Does all [jobs]. [onStart] is called for every try. After [cancel], the
+  /// unfinished jobs count as failed.
   Future<RunReport> run(
     List<Job> jobs, {
     void Function(RunEvent event)? onEvent,
+    void Function(Job job, Worker worker)? onStart,
     CancelToken? cancel,
-  }) => _Run(this, jobs, onEvent).start(cancel);
+  }) => _Run(this, jobs, onEvent, onStart).start(cancel);
 }
 
 class _Task {
@@ -169,12 +171,13 @@ class _Try {
 }
 
 class _Run {
-  _Run(this.scheduler, List<Job> jobs, this.onEvent)
+  _Run(this.scheduler, List<Job> jobs, this.onEvent, this.onStart)
     : tasks = [for (final job in jobs) _Task(job)];
 
   final Scheduler scheduler;
   final List<_Task> tasks;
   final void Function(RunEvent event)? onEvent;
+  final void Function(Job job, Worker worker)? onStart;
 
   SchedulerOptions get options => scheduler.options;
 
@@ -222,7 +225,11 @@ class _Run {
         !recovering &&
         _stalled.elapsed >= options.noWorkersTimeout) {
       _giveUp(
-        workers.isEmpty ? 'no device was available' : 'every device was busy',
+        workers.isEmpty
+            ? 'no device was available'
+            : _queue.every((t) => _candidates(t, workers).isEmpty)
+            ? 'no device here has a model for this'
+            : 'every device was busy',
       );
       return;
     }
@@ -266,13 +273,12 @@ class _Run {
       for (final w in workers)
         if (w.can(ability) || w.isGeneral) w,
     ];
-    final pool = able.isEmpty ? workers : able;
     // Prefer a device that has not failed this job, if there is one.
     final fresh = [
-      for (final w in pool)
+      for (final w in able)
         if (!task.avoid.contains(w.id)) w,
     ];
-    return suited(ability, fresh.isEmpty ? pool : fresh);
+    return suited(ability, fresh.isEmpty ? able : fresh);
   }
 
   _Task? _nextFor(Worker worker, List<Worker> workers, List<Worker> ready) {
@@ -341,6 +347,7 @@ class _Run {
       scheduleMicrotask(_finishIfDone);
       return;
     }
+    onStart?.call(task.job, worker);
     final t = _Try(task, worker, attempt);
     task.active.add(t);
     _tries.add(t);

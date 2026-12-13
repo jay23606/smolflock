@@ -36,8 +36,8 @@ void main() {
     Duration unloadAfter = const Duration(minutes: 3),
     PhoneModel? which,
   }) {
-    final files = ModelStore(folder);
-    final chosen = which ?? phoneModels.first;
+    final files = ModelStore(folder, models: testModels);
+    final chosen = which ?? testModels.first;
     files.file(chosen).writeAsStringSync('');
     settings.modelId = chosen.id;
     return LocalModel(
@@ -50,7 +50,7 @@ void main() {
 
   group('conversations', () {
     FlockChat chatWith(List<Worker> workers) =>
-        FlockChat(store: store(), settings: settings, partners: () => workers);
+        FlockChat(store: store(), settings: settings, team: () => workers);
 
     test('are answered, kept and can be continued later', () async {
       final engine = FakeEngine(reply: 'Dhaka is the capital.');
@@ -169,7 +169,7 @@ void main() {
     FlockChat chatWith(FakeEngine engine) => FlockChat(
       store: store(),
       settings: settings,
-      partners: () => [LocalWorker(engine)],
+      team: () => [LocalWorker(engine)],
       wikipedia: Wikipedia(
         api: Uri.parse('http://localhost:${server.port}/w/api.php'),
       ),
@@ -266,9 +266,9 @@ void main() {
     });
 
     test('can be tried again after it failed to load', () async {
-      final files = ModelStore(folder);
-      files.file(phoneModels.first).writeAsStringSync('');
-      settings.modelId = phoneModels.first.id;
+      final files = ModelStore(folder, models: testModels);
+      files.file(testModels.first).writeAsStringSync('');
+      settings.modelId = testModels.first.id;
       var broken = true;
       final model = LocalModel(
         settings: settings,
@@ -292,11 +292,18 @@ void main() {
       plainFormulas(r'$$ \text{Price} = \frac{800}{0.80} \times 1 $$'),
       'Price = 800/0.80 × 1',
     );
+    expect(
+      plainFormulas(
+        'So:\n\\[\n45 \\times 12 = 540\n\\]\nIt is \\boxed{540} taka.',
+      ),
+      'So:\n45 × 12 = 540\nIt is **540** taka.',
+    );
     for (final same in [
       r'It costs $5 and $6 today.',
       r'From $5 to $10.',
       r'Run `echo $A$B` now.',
       '```\necho \$A\$B\n```',
+      '```\nno end: \$A\$B',
     ]) {
       expect(plainFormulas(same), same);
     }
@@ -360,7 +367,7 @@ void main() {
     );
     final model = modelWith(
       engine,
-      which: phoneModels.firstWhere((m) => m.bytes > 1000000000),
+      which: testModels.firstWhere((m) => m.bytes > 1000000000),
     );
     final key = (await tester.runAsync(FlockKey.generate))!;
     await tester.pumpWidget(

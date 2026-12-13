@@ -425,12 +425,12 @@ class DevicesCommand extends Command<int> {
     final workers = flock.workers;
     for (final w in workers) {
       stdout.writeln(
-        '${w.name.padRight(22)} ${w.engineName.padRight(24)} '
+        '${w.name.padRight(22)} ${w.modelName.padRight(24)} '
         '${w.slots} ${w.slots == 1 ? 'job' : 'jobs'} at a time'
         '${w is RemoteWorker && w.isRemote ? ', over the internet' : ''}',
       );
       for (final expert in w.experts) {
-        stdout.writeln('${' ' * 23}${expert.name}: ${_abilities(expert)}');
+        stdout.writeln('${' ' * 23}${_abilities(expert)}');
       }
     }
     if (workers.isEmpty) {
@@ -580,7 +580,7 @@ class ChatCommand extends Command<int> {
             case ChatStarted(:final worker):
               if (answer.isNotEmpty) stdout.writeln();
               answer.clear();
-              stderr.writeln('[${worker.name}, ${worker.engineName}]');
+              stderr.writeln('[${worker.name}, ${worker.modelName}]');
             case ChatText(:final text):
               answer.write(text);
               stdout.write(text);
@@ -590,6 +590,8 @@ class ChatCommand extends Command<int> {
               for (final (i, source) in sources.indexed) {
                 stderr.writeln('[${i + 1}] ${source.title}: ${source.url}');
               }
+            case ChatTeam():
+              break; // Only with askWithTeam.
           }
         }
         messages.add(ChatMessage(ChatRole.assistant, '$answer'));
@@ -775,6 +777,8 @@ class TeamCommand extends Command<int> {
             if (!json) stdout.writeln(result.text);
           case TeamNote(:final message):
             say('  $message');
+          case TeamPlanning() || TeamStepStarted():
+            break; // The notes say enough.
         }
       },
     );

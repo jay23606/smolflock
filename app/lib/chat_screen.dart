@@ -5,6 +5,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smolflock/smolflock.dart';
 
+import 'abilities.dart';
 import 'chat.dart';
 import 'flock_bird.dart';
 import 'link.dart';
@@ -89,13 +90,6 @@ class _ChatScreenState extends State<ChatScreen> {
     unawaited(_chat.send(text));
   }
 
-  Future<void> _showHistory() => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (_) => _History(_chat, onOpened: () => Navigator.pop(context)),
-  );
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([_chat, widget.link, widget.setup]),
@@ -132,7 +126,7 @@ class _ChatScreenState extends State<ChatScreen> {
         if (showHistory)
           IconButton(
             tooltip: 'All chats',
-            onPressed: _showHistory,
+            onPressed: Scaffold.of(context).openDrawer,
             icon: const Icon(Icons.menu_rounded),
           ),
         Expanded(child: _Partner(_chat)),
@@ -147,6 +141,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _empty() {
     final canChat = _chat.order.isNotEmpty;
+    // An expert alone cannot hold a conversation.
+    final expert = canChat ? null : widget.link.model.chosen;
     final text = Theme.of(context).textTheme;
     return Center(
       child: SingleChildScrollView(
@@ -158,7 +154,11 @@ class _ChatScreenState extends State<ChatScreen> {
               FlockBird(size: 92, awake: canChat ? 1 : 0),
               const SizedBox(height: 24),
               Text(
-                canChat ? 'What can I do for you?' : 'Your own AI',
+                canChat
+                    ? 'What can I do for you?'
+                    : expert != null
+                    ? 'An expert needs a partner'
+                    : 'Your own AI',
                 textAlign: TextAlign.center,
                 style: text.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w800,
@@ -168,6 +168,10 @@ class _ChatScreenState extends State<ChatScreen> {
               Text(
                 canChat
                     ? 'Private: your words stay on devices you own.'
+                    : expert != null
+                    ? '${expert.name} is good at one thing, but not at '
+                          'chatting. Lend it, and chat on a device with a '
+                          'model for everything. Or choose one here.'
                     : 'Download a model once, and chat for free, even without '
                           'internet.',
                 textAlign: TextAlign.center,
@@ -269,6 +273,8 @@ class _ChatScreenState extends State<ChatScreen> {
                         decoration: InputDecoration(
                           hintText: canChat
                               ? 'Ask anything'
+                              : widget.link.model.isReady
+                              ? 'Needs a model for chatting'
                               : 'Choose a model first',
                           border: InputBorder.none,
                           contentPadding: EdgeInsets.fromLTRB(
@@ -435,13 +441,17 @@ class _Partner extends StatelessWidget {
           CheckedPopupMenuItem(
             value: '',
             checked: chosen == null,
-            child: const Text('Strongest device'),
+            child: Text(
+              chat.hasExperts
+                  ? 'The best for each question'
+                  : 'Strongest device',
+            ),
           ),
           for (final worker in chat.partners())
             CheckedPopupMenuItem(
               value: worker.name,
               checked: worker.name == chosen,
-              child: Text('${worker.name} · ${worker.engineName}'),
+              child: Text('${worker.name} · ${worker.modelName}'),
             ),
         ],
         child: Padding(
@@ -464,7 +474,7 @@ class _Partner extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                     children: [
                       TextSpan(
-                        text: '  ${order.first.engineName}',
+                        text: '  ${order.first.modelName}',
                         style: const TextStyle(
                           color: Brand.mist,
                           fontWeight: FontWeight.w400,
@@ -551,9 +561,11 @@ class _AnswerView extends StatelessWidget {
                   ],
                 ),
               ),
-            if (turn.text.isEmpty && isWriting)
+            if (turn.text.isEmpty && isWriting && turn.steps.isEmpty)
               Text(
-                turn.device != null
+                turn.planner != null
+                    ? '${turn.planner} is finding the right experts'
+                    : turn.device != null
                     ? '${turn.device} is thinking'
                     : turn.search == null
                     ? 'Thinking'
@@ -562,7 +574,11 @@ class _AnswerView extends StatelessWidget {
                     : 'Reading',
                 style: const TextStyle(color: Brand.mist, fontSize: 16),
               ),
-            if (turn.text.isNotEmpty) _Markdown(turn.text),
+            if (turn.steps.isNotEmpty)
+              for (final step in turn.steps)
+                _StepView(step, isWriting: isWriting)
+            else if (turn.text.isNotEmpty)
+              _Markdown(turn.text),
             if (!isWriting && turn.sources.isNotEmpty) _Sources(turn.sources),
             if (turn.problem case final problem? when problem != 'Stopped.')
               Padding(
@@ -583,7 +599,9 @@ class _AnswerView extends StatelessWidget {
 
   Widget _footer(BuildContext context) => Row(
     children: [
-      if (turn.device case final device? when turn.text.isNotEmpty)
+      // Each step of a team already says who did it.
+      if (turn.device case final device?
+          when turn.text.isNotEmpty && turn.steps.isEmpty)
         Flexible(
           child: Text(
             device,
@@ -607,6 +625,130 @@ class _AnswerView extends StatelessWidget {
           onPressed: onRetry,
           icon: const Icon(Icons.refresh_rounded),
         ),
+    ],
+  );
+}
+
+/// What one expert of a team does or has done.
+class _StepView extends StatelessWidget {
+  const _StepView(this.step, {required this.isWriting});
+
+  final ChatStep step;
+
+  /// Whether the team is still at work.
+  final bool isWriting;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = lookOf(step.ability);
+    final isWorking = isWriting && !step.isDone && step.device != null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (isWorking)
+                const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Brand.sun,
+                  ),
+                )
+              else
+                Icon(
+                  look.icon,
+                  size: 18,
+                  color: step.isDone ? Brand.sun : Brand.mist,
+                ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text.rich(
+                  TextSpan(
+                    text: step.to == null
+                        ? look.name
+                        : '${look.name} into ${step.to}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: step.isDone || isWorking
+                          ? Brand.cream
+                          : Brand.mist,
+                    ),
+                    children: [
+                      if (step.device case final device?)
+                        TextSpan(
+                          text: '  $device',
+                          style: const TextStyle(
+                            color: Brand.mist,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (step.text case final text? when text.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            if (step.result case final result?) ...[
+              Text(
+                result,
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              _Working(text),
+            ] else
+              _Markdown(text),
+          ],
+          if (step.problem != null)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'This did not pass our checks. Please look twice.',
+                style: TextStyle(color: Brand.coral, fontSize: 13),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The way to a result, for those who want to see it.
+class _Working extends StatefulWidget {
+  const _Working(this.text);
+
+  final String text;
+
+  @override
+  State<_Working> createState() => _WorkingState();
+}
+
+class _WorkingState extends State<_Working> {
+  bool _isOpen = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      TextButton.icon(
+        style: TextButton.styleFrom(
+          foregroundColor: Brand.sky,
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+        ),
+        onPressed: () => setState(() => _isOpen = !_isOpen),
+        icon: Icon(
+          _isOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+        ),
+        label: Text(_isOpen ? 'Hide the steps' : 'Show the steps'),
+      ),
+      if (_isOpen) _Markdown(widget.text),
     ],
   );
 }
@@ -671,29 +813,41 @@ String plainFormulas(String text) {
       .replaceAll(RegExp(r'\\approx\b'), '≈')
       .replaceAll(RegExp(r'\\leq?\b'), '≤')
       .replaceAll(RegExp(r'\\geq?\b'), '≥')
+      .replaceAllMapped(RegExp(r'\\boxed\{([^{}]*)\}'), (m) => '**${m[1]}**')
       .replaceAll('^2', '²')
       .replaceAll('^3', '³')
       .replaceAll(r'\%', '%')
       .replaceAll(RegExp(r'\\[,;! ]'), ' ')
       .trim();
 
-  var inCode = false;
-  return text
+  String outsideCode(String text) => text
+      // Over several lines, such as a formula on its own.
+      .replaceAllMapped(
+        RegExp(r'\\\[(.+?)\\\]|\$\$(.+?)\$\$', dotAll: true),
+        (m) =>
+            plain((m[1] ?? m[2]!).trim().replaceAll(RegExp(r'\s*\n\s*'), ' ')),
+      )
       .split('\n')
       .map((line) {
-        if (line.trimLeft().startsWith('```')) inCode = !inCode;
-        if (inCode || line.contains('`')) return line;
+        if (line.contains('`')) return line;
         return line
-            .replaceAllMapped(
-              RegExp(r'\$\$(.+?)\$\$|\\\[(.+?)\\\]'),
-              (m) => plain(m[1] ?? m[2]!),
-            )
             .replaceAllMapped(
               RegExp(r'\$(?=\S)([^$]*[^$\s])\$(?!\d)|\\\((.+?)\\\)'),
               (m) => plain(m[1] ?? m[2]!),
+            )
+            // Some models mark their result like this, formula or not.
+            .replaceAllMapped(
+              RegExp(r'\\boxed\{([^{}]*)\}'),
+              (m) => '**${m[1]}**',
             );
       })
       .join('\n');
+
+  // Every second part is a block of code, and the last one may still be open.
+  return [
+    for (final (i, part) in text.split('```').indexed)
+      i.isOdd ? part : outsideCode(part),
+  ].join('```');
 }
 
 /// Formatted text from a model.
@@ -768,6 +922,69 @@ class _Markdown extends StatelessWidget {
   }
 }
 
+/// All chats, for screens without room for them next to the chat.
+class ChatDrawer extends StatelessWidget {
+  const ChatDrawer(
+    this.chat, {
+    super.key,
+    required this.version,
+    required this.onAbout,
+  });
+
+  final FlockChat chat;
+  final String version;
+  final VoidCallback onAbout;
+
+  @override
+  Widget build(BuildContext context) {
+    final close = Scaffold.of(context).closeDrawer;
+    return Drawer(
+      backgroundColor: Brand.ink,
+      child: SafeArea(
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 16, 16, 12),
+              child: Row(
+                children: [
+                  FlockBird(size: 34),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'SmolFlock',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: _History(chat, onOpened: close)),
+            const Divider(height: 1, color: Brand.line),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: const Icon(Icons.info_outline_rounded),
+              title: const Text('About'),
+              trailing: Text(
+                version,
+                style: const TextStyle(color: Brand.mist),
+              ),
+              onTap: () {
+                close();
+                onAbout();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _History extends StatelessWidget {
   const _History(this.chat, {this.onOpened});
 
@@ -799,7 +1016,6 @@ class _History extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: chat,
     builder: (context, _) => ListView(
-      shrinkWrap: onOpened != null,
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 20),
       children: [
         ListTile(

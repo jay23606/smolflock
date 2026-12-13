@@ -82,8 +82,9 @@ class Lender extends ChangeNotifier {
 
   Future<void> start(
     FlockKey key,
-    Future<DisposableEngine> Function() loadEngine,
-  ) async {
+    Future<DisposableEngine> Function() loadEngine, {
+    List<Expert> experts = const [],
+  }) async {
     if (isOn) return;
     final turn = ++_turn;
     problem = null;
@@ -106,6 +107,7 @@ class Lender extends ChangeNotifier {
         announce: announce,
         canWork: () => _restReason == null,
         isComputer: !phone.isHandheld,
+        experts: experts,
         id: id,
       );
       var server = serverOn(_usualPort);

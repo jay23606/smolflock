@@ -16,8 +16,10 @@ download. Its answers mean nothing.
 | `phone.dart` | Battery and heat, and the rules for when to rest |
 | `phone_engine.dart` | Runs the model |
 | `phone_model.dart` | The models, and downloading and checking them |
+| `chat.dart` | Conversations, and answers of one device or a team |
+| `abilities.dart` | Who in the flock is the best at what |
 | `work.dart` | Gives the flock work |
-| `home_screen.dart`, `welcome_screen.dart`, `work_panel.dart` | What you see |
+| `home_screen.dart`, `chat_screen.dart`, `devices_screen.dart`, `about_screen.dart`, `welcome_screen.dart`, `work_panel.dart` | What you see |
 
 On Android, the service that keeps the app running in the background is in
 `android/app/src/main/kotlin`.
@@ -41,9 +43,9 @@ packaging/android/build_apk.sh           # with the release key
 
 ## Add a model
 
-Add it to `phoneModels` in `lib/phone_model.dart`. The address must name an exact
-revision, and the SHA-256 of the file is required. Tell us which phone you tried
-it on and how fast it was.
+The list comes from the `expert.yaml` files in [`experts/`](../experts).
+[docs/experts.md](../docs/experts.md) explains them. Also tell us which phone you tried it
+on and how fast it was.
 
 The font, Plus Jakarta Sans, is under the
 [SIL Open Font License](https://openfontlicense.org).

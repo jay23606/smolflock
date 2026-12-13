@@ -62,6 +62,32 @@ void main() {
     expect(Settings.load(folder).jobsDone, 5);
   });
 
+  test('says what its model is good at', () async {
+    await lender.start(
+      key,
+      () async => engine,
+      experts: [
+        Expert(name: 'calculator', abilities: const {'math': 80}),
+      ],
+    );
+    await send(1).timeout(
+      const Duration(seconds: 1),
+      onTimeout: () {
+        // Nobody here does ordinary jobs.
+        return RunReport(
+          results: [],
+          elapsed: Duration.zero,
+          workers: {},
+          retries: 0,
+          backups: 0,
+        );
+      },
+    );
+    final worker = flock!.workers.single;
+    expect(worker.experts.single.abilities, {'math': 80});
+    expect(worker.canChat, isFalse);
+  });
+
   test('rests when unplugged and continues by itself', () async {
     await lender.start(key, () async => engine);
     phone.set(charging: false);

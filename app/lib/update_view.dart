@@ -168,31 +168,81 @@ class UpdateBanner extends StatelessWidget {
   }
 }
 
-/// The version, and the switch for looking for a new one.
-class UpdateCard extends StatelessWidget {
+/// Looks for a new version, now or every day.
+class UpdateCard extends StatefulWidget {
   const UpdateCard(this.updates, {super.key});
 
   final Updates updates;
 
   @override
+  State<UpdateCard> createState() => _UpdateCardState();
+}
+
+class _UpdateCardState extends State<UpdateCard> {
+  Updates get _updates => widget.updates;
+  bool _isLooking = false;
+  bool _hasLooked = false;
+
+  Future<void> _look() async {
+    setState(() => _isLooking = true);
+    await _updates.look(asked: true);
+    if (!mounted) return;
+    setState(() {
+      _isLooking = false;
+      _hasLooked = true;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: updates,
-    builder: (context, _) => BrandCard(
-      child: SwitchListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-        title: const Text('Look for updates'),
-        subtitle: Text(
-          updates.installer == null
-              ? 'SmolFlock ${updates.version}. This copy was built from the code '
-                    'and cannot update itself.'
-              : 'SmolFlock ${updates.version}. Asks GitHub once a day if there is '
-                    'a new version, and sends nothing else.',
+    listenable: _updates,
+    builder: (context, _) {
+      final canUpdate = _updates.installer != null;
+      return BrandCard(
+        child: Column(
+          children: [
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 4,
+              ),
+              title: const Text('Look for updates every day'),
+              subtitle: Text(
+                canUpdate
+                    ? 'Asks GitHub if there is a new version, and sends nothing '
+                          'else.'
+                    : 'This copy was built from the code and cannot update '
+                          'itself.',
+              ),
+              value: _updates.isOn && canUpdate,
+              onChanged: canUpdate ? (on) => _updates.turn(on: on) : null,
+            ),
+            if (canUpdate)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+                title: Text(
+                  _isLooking
+                      ? 'Looking'
+                      : _updates.release != null
+                      ? 'SmolFlock ${_updates.release!.version} is ready. Go '
+                            'back to install it.'
+                      : _hasLooked
+                      ? _updates.couldAsk
+                            ? 'You have the newest version.'
+                            : 'GitHub cannot be reached right now.'
+                      : 'Look now',
+                ),
+                trailing: _isLooking
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded, color: Brand.sun),
+                onTap: _isLooking ? null : _look,
+              ),
+          ],
         ),
-        value: updates.isOn && updates.installer != null,
-        onChanged: updates.installer == null
-            ? null
-            : (on) => updates.turn(on: on),
-      ),
-    ),
+      );
+    },
   );
 }

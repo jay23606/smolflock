@@ -83,6 +83,9 @@ void main() {
     updates.turn(on: false);
     expect(updates.hasNews, isFalse);
     expect(await news(version('1.4.0')), isFalse);
+    // Looking by hand works all the same.
+    await updates.look(asked: true);
+    expect(updates.hasNews, isTrue);
     expect(Settings.load(folder).lookForUpdates, isFalse);
     updates.dispose();
   });
@@ -143,7 +146,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: Column(
+          body: ListView(
             children: [
               UpdateBanner(updates, prepare: () async => stopped++),
               UpdateCard(updates),
@@ -176,6 +179,35 @@ void main() {
     await tester.pump();
     expect(installer.installed, 1);
     expect(stopped, 1);
+    updates.dispose();
+  });
+
+  testWidgets('looking by hand always has an answer', (tester) async {
+    AppRelease? found;
+    var isOnline = false;
+    final updates = Updates(
+      settings: settings,
+      installer: FakeInstaller([]),
+      version: '1.0.0',
+      find: () async =>
+          isOnline ? found : throw UpdateException('No connection.'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: UpdateCard(updates))),
+    );
+    Future<void> look() async {
+      await tester.tap(find.byIcon(Icons.refresh_rounded));
+      await tester.pumpAndSettle();
+    }
+
+    await look();
+    expect(find.textContaining('cannot be reached'), findsOneWidget);
+    isOnline = true;
+    await look();
+    expect(find.text('You have the newest version.'), findsOneWidget);
+    found = version('1.1.0');
+    await look();
+    expect(find.textContaining('1.1.0 is ready'), findsOneWidget);
     updates.dispose();
   });
 }

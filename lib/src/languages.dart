@@ -15,7 +15,9 @@ String languageName(String code) {
   return name[0].toUpperCase() + name.substring(1);
 }
 
-/// The languages that [text] names in English, apart from English itself.
+/// The languages that [text] asks for by name, in English or in Bengali.
+///
+/// English itself only counts in phrases such as "in English".
 Set<String> languagesNamedIn(String text) => {
   for (final MapEntry(key: code, value: names) in _names.entries)
     if (code != 'en' &&
@@ -26,6 +28,42 @@ Set<String> languagesNamedIn(String text) => {
           ).hasMatch(text),
         ))
       code,
+  for (final MapEntry(key: name, value: code) in _bengaliNames.entries)
+    // With its ending, because Bangladesh is not a language.
+    if (RegExp('$name(?:তে|\u09df|\u09af\u09bc)').hasMatch(text)) code,
+  if (RegExp(
+    r'\b(?:in|into|to) english\b',
+    caseSensitive: false,
+  ).hasMatch(text))
+    'en',
+};
+
+/// Whether [text] seems to ask for a translation, or for a text in some
+/// language. Says yes too often rather than too rarely.
+bool mentionsLanguage(String text) =>
+    languagesNamedIn(text).isNotEmpty ||
+    RegExp(
+      r'translat|traduc|tradui|übersetz|अनुवाद|অনুবাদ|তরজমা',
+      caseSensitive: false,
+    ).hasMatch(text);
+
+const _bengaliNames = {
+  'বাংলা': 'bn',
+  'ইংরেজি': 'en',
+  'ইংলিশ': 'en',
+  'হিন্দি': 'hi',
+  'আরবি': 'ar',
+  'উর্দু': 'ur',
+  'ফারসি': 'fa',
+  'জাপানি': 'ja',
+  'চীনা': 'zh',
+  'কোরিয়ান': 'ko',
+  'ফরাসি': 'fr',
+  'জার্মান': 'de',
+  'স্প্যানিশ': 'es',
+  'ইতালীয়': 'it',
+  'রুশ': 'ru',
+  'মালয়': 'ms',
 };
 
 /// Which language [text] is probably in, from its letters alone. Latin letters

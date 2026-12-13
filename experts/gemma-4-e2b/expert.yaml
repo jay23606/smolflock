@@ -1,5 +1,6 @@
 name: gemma-4-e2b
-description: A general model for computers and phones with 12 GB of memory.
+title: Gemma 4 E2B
+description: The most capable here. For 12 GB of memory or more.
 
 abilities:
   general:

@@ -1,5 +1,6 @@
 name: qwen3.5-2b
-description: A general model that fits on a phone with 6 GB of memory.
+title: Qwen3.5 2B
+description: A good start for chatting. For 6 GB of memory or more.
 
 abilities:
   general:

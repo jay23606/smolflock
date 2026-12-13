@@ -15,6 +15,7 @@ class Expert {
   Expert({
     required this.name,
     required this.abilities,
+    String? title,
     this.description = '',
     this.system,
     this.prompt,
@@ -23,9 +24,12 @@ class Expert {
     this.templateArgs = const {},
     this.languages = const {},
     this.model,
-  });
+  }) : title = title ?? name;
 
   final String name;
+
+  /// The name for people, such as `Qwen3.5 2B`.
+  final String title;
   final String description;
 
   /// What it can do, and how much of our exam for this it got right, from 0 to
@@ -57,7 +61,7 @@ class Expert {
 
   static Expert parse(String source) {
     final yaml = YamlFields.parse(source, 'expert.yaml', const {
-      'name', 'description', 'abilities', 'system', 'prompt', //
+      'name', 'title', 'description', 'abilities', 'system', 'prompt', //
       'temperature', 'result', 'template_args', 'languages', 'model',
     });
     final abilities = {
@@ -81,6 +85,7 @@ class Expert {
     }
     return Expert(
       name: yaml.name(),
+      title: yaml.read<String>('title'),
       description: yaml.need<String>('description').trim(),
       abilities: abilities,
       system: yaml.read<String>('system')?.trim(),
@@ -135,6 +140,7 @@ class Expert {
   /// What other devices need to know to ask this expert.
   Map<String, Object?> toJson() => {
     'name': name,
+    if (title != name) 'title': title,
     'description': description,
     'abilities': abilities,
     'system': ?system,
@@ -157,6 +163,10 @@ class Expert {
       };
       return Expert(
         name: _short(name),
+        title: switch (text('title')) {
+          null => null,
+          final title => _short(title.replaceAll(RegExp(r'\s+'), ' ')),
+        },
         // It ends up in a prompt, so it stays on one line.
         description: _short(
           (text('description') ?? '').replaceAll(RegExp(r'\s+'), ' '),
@@ -310,17 +320,21 @@ extension WorkerAbilities on Worker {
   bool can(String ability) =>
       expertFor(ability) != null || ability == generalAbility && isGeneral;
 
+  /// What to call its model. A model server often only says `default`.
+  String get modelName =>
+      experts.length == 1 ? experts.single.title : engineName;
+
   /// How well its expert for [ability] did in our exam, or 0.
   int scoreFor(String ability) => expertFor(ability)?.abilities[ability] ?? 0;
 }
 
 /// The devices that should do a job that takes [ability], the best first: those
-/// with an expert for it, or else those with a general model, or else all.
+/// with an expert for it, or else those with a general model. It is empty if
+/// there are only experts for other things.
 List<Worker> suited(String ability, Iterable<Worker> workers) {
   for (final fits in <bool Function(Worker)>[
     (w) => w.can(ability),
     (w) => w.isGeneral,
-    (w) => true,
   ]) {
     final found = [
       for (final w in workers)

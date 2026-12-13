@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'engine.dart';
+import 'team.dart';
 import 'web.dart';
 import 'worker.dart';
 
@@ -115,6 +116,12 @@ class ChatSearching extends ChatEvent {
 class ChatSources extends ChatEvent {
   ChatSources(this.sources);
   final List<WebSource> sources;
+}
+
+/// Several experts work on the answer together, and [event] just happened.
+class ChatTeam extends ChatEvent {
+  ChatTeam(this.event);
+  final TeamEvent event;
 }
 
 /// Sorts devices by how good their answers are likely to be: the biggest model

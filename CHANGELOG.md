@@ -4,7 +4,13 @@
 
 - **[Experts](docs/experts.md).** A device can say what its model is good at, and gets the
   jobs that fit. Anyone can add an expert with one small text file.
-- **`smolflock team`** lets several experts do one job together.
+- **Teams in the chat.** If a question needs it, several experts answer together, and you
+  see who does what. `smolflock team` does the same on the command line.
+- **Experts in the app.** Choose one for math, code or translation, and lend it. The app
+  shows who in your flock is the best at what, and what is missing.
+- **About page** with the version, what is new, the licenses and a button that looks for
+  updates at once.
+- On phones, your chats are now in a drawer on the left.
 - `smolflock run translate` uses a translation model if there is one in your flock.
 
 ## 0.3.0 (2026-12-13)

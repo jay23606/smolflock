@@ -15,15 +15,25 @@ it, and tell Rina in Bengali: \"The boxes cost ... taka. Thank you.\""
 4. SmolFlock **checks** each answer, and another device tries again if it fails.
 
 If one model is enough, only one is used. If an expert leaves, a general model does its
-part. All of this works today on the command line. The app does not have it yet.
+part.
+
+In the app there is nothing to learn: ask in the chat. If your words have numbers, name a
+language or ask for code, and somebody in your flock is better at that than the device
+that answers alone, the team does it, and you see who does what. Choose one device above
+the chat if you want only its answer.
 
 ## Lend an expert
 
-`smolflock experts` lists the ones we have measured, with their size, their license and
+**In the app:** open **Devices**, tap the model, and choose one under **Experts**. It says
+which ones are missing in your flock. Then tap **Lend this phone**, and chat on another
+device.
+
+**On the command line:** `smolflock experts` lists the ones we have measured, with their size, their license and
 where to download them.
 
 | Expert | Good at | Size | License |
 |---|---|---|---|
+| `qwen3.5-0.8b` | simple work, on weak phones | 0.5 GB | Apache 2.0 |
 | `gemma-4-e2b` | everything, for strong devices | 3.1 GB | Apache 2.0 |
 | `qwen3.5-2b` | everything, and planning | 1.3 GB | Apache 2.0 |
 | `qwen2.5-math` | math | 1.0 GB | Apache 2.0 |
@@ -48,6 +58,7 @@ An expert is one folder with one `expert.yaml`. It holds no code.
 
 ```yaml
 name: qwen2.5-math             # the same as the folder
+title: Qwen2.5 Math 1.5B       # what people see
 description: Solves calculations and word problems step by step.
 
 abilities:
@@ -68,12 +79,14 @@ model:
   license: Apache 2.0
 ```
 
-Put it into `~/.smolflock/experts/<name>/`, or into `experts/` here and open a pull
-request.
+Put it into `~/.smolflock/experts/<name>/` to use it yourself. To give it to everybody,
+put it into `experts/` here, add the folder to the list in `pubspec.yaml`, and open a pull
+request. It then also appears in the app.
 
 | Field | Meaning |
 |---|---|
 | `name`, `description` | Required. Name: a-z, 0-9, dots and dashes |
+| `title` | The name that people see. Otherwise they see `name` |
 | `abilities` | Required. What it can do, with its score from 0 to 100, or empty if nobody has measured it |
 | `system` | Its instructions, if it was trained with some |
 | `prompt` | How it wants to be asked. `{{task}}` is the job, the results so far and its part of it. `{{text}}` and `{{to}}` are only the text and the language of a translation |
@@ -111,4 +124,5 @@ questions help as much as new experts.
   then SmolFlock does not split them.
 - Many small experts do not become one genius. They know more **kinds** of things.
 - Steps run one after the other, because each one needs the last. A team is not faster.
-- Translating money goes wrong at times: TranslateGemma often turns "টাকা" into "rupees".
+- Translators make mistakes that look right. TranslateGemma often turned "টাকা" into
+  "rupees", so we now check for that one. There will be others.

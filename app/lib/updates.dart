@@ -76,21 +76,28 @@ class Updates extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> look() async {
+  /// Whether the last look got an answer.
+  bool couldAsk = true;
+
+  /// Looks for a new version. When the user [asked] for it, also if the daily
+  /// look is off.
+  Future<void> look({bool asked = false}) async {
     if (progress != null) return;
     try {
       final found = await find();
-      if (!isOn || progress != null) return;
+      couldAsk = true;
+      if (!isOn && !asked || progress != null) return;
       if (found == null ||
           !found.isNewerThan(version) ||
           !found.files.containsKey(installer?.system)) {
         return;
       }
-      if (release?.version != found.version) _later = false;
+      if (asked || release?.version != found.version) _later = false;
       release = found;
       notifyListeners();
     } on UpdateException {
       // Without internet there is nothing to tell. It looks again tomorrow.
+      couldAsk = false;
     }
   }
 

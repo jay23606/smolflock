@@ -40,7 +40,10 @@ Future<void> main() async {
       ),
       model: LocalModel(
         settings: settings,
-        store: ModelStore(Directory(p.join(folder.path, 'models'))),
+        store: ModelStore(
+          Directory(p.join(folder.path, 'models')),
+          models: await loadModels(),
+        ),
       ),
       chats: ChatStore(Directory(p.join(folder.path, 'chats'))),
       updates: Updates(settings: settings)..start(),

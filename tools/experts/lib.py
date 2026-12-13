@@ -14,7 +14,7 @@ import json,os,re,subprocess,sys,time,urllib.request
 from sacrebleu.metrics import CHRF
 # The folder with the model files below.
 M=os.environ.get('MODELS','models').rstrip('/')+'/'
-FILES={'gemma':'gemma-4-E2B-it-Q4_K_M.gguf','qwen2b':'Qwen3.5-2B-Q4_K_M.gguf','coder':'Qwen2.5-Coder-1.5B-Q4_K_M.gguf','math':'Qwen2.5-Math-1.5B-Q4_K_M.gguf','translate':'TranslateGemma-4B-Q4_K_M.gguf'}
+FILES={'gemma':'gemma-4-E2B-it-Q4_K_M.gguf','qwen2b':'Qwen3.5-2B-Q4_K_M.gguf','qwen08':'Qwen3.5-0.8B-Q4_K_M.gguf','coder':'Qwen2.5-Coder-1.5B-Q4_K_M.gguf','math':'Qwen2.5-Math-1.5B-Q4_K_M.gguf','translate':'TranslateGemma-4B-Q4_K_M.gguf'}
 PORT={k:8101+i for i,k in enumerate(FILES)}; P=[]
 def start(names):
     for n in names:

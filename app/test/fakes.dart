@@ -1,8 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:smolflock/smolflock.dart';
 import 'package:smolflock_app/phone.dart';
 import 'package:smolflock_app/phone_engine.dart';
+import 'package:smolflock_app/phone_model.dart';
+
+/// The models of the app, without its assets.
+final testModels = sortedModels(ExpertLibrary([Directory('../experts')]).all());
 
 class FakePhone implements Phone {
   final _status = StreamController<PhoneStatus?>.broadcast();

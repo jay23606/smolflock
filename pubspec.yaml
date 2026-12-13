@@ -23,9 +23,15 @@ dev_dependencies:
 executables:
   smolflock:
 
-# Lets the app ship the same skills as the command line.
+# Lets the app ship the same experts and skills as the command line.
 flutter:
   assets:
+    - experts/gemma-4-e2b/
+    - experts/qwen2.5-coder/
+    - experts/qwen2.5-math/
+    - experts/qwen3.5-0.8b/
+    - experts/qwen3.5-2b/
+    - experts/translategemma/
     - skills/classify/
     - skills/extract/
     - skills/summarize/

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smolflock/smolflock.dart';
+import 'package:smolflock_app/about_screen.dart';
 import 'package:smolflock_app/chat.dart';
 import 'package:smolflock_app/devices_screen.dart';
 import 'package:smolflock_app/lender.dart';
@@ -39,7 +40,10 @@ void main() {
       SmolFlockApp(
         settings: settings,
         lender: Lender(phone: phone, settings: settings, announce: false),
-        model: LocalModel(settings: settings, store: ModelStore(folder)),
+        model: LocalModel(
+          settings: settings,
+          store: ModelStore(folder, models: testModels),
+        ),
         chats: ChatStore(Directory('${folder.path}/chats')),
         updates: Updates(settings: settings),
         initialKey: joined ? key : null,
@@ -104,6 +108,33 @@ void main() {
           .first,
     );
     expect(find.text('80%'), findsOneWidget);
+  });
+
+  testWidgets('About tells the version, and where to find more', (
+    tester,
+  ) async {
+    await open(tester, joined: true);
+    await tester.tap(find.byTooltip('All chats'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('About'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Version $appVersion'), findsOneWidget);
+    final page = find
+        .descendant(
+          of: find.byType(AboutScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('Report a problem'),
+      200,
+      scrollable: page,
+    );
+    await tester.scrollUntilVisible(
+      find.textContaining('TranslateGemma 4B: Gemma'),
+      200,
+      scrollable: page,
+    );
   });
 
   testWidgets('joining another flock forgets the code', (tester) async {

@@ -41,7 +41,10 @@ void main() {
     final link = FlockLink(
       flockKey: key,
       lender: lender,
-      model: LocalModel(settings: lender.settings, store: ModelStore(folder)),
+      model: LocalModel(
+        settings: lender.settings,
+        store: ModelStore(folder, models: testModels),
+      ),
       discover: false,
     );
     final work = FlockWork(link);
@@ -87,7 +90,10 @@ void main() {
             settings: settings,
             announce: false,
           ),
-          model: LocalModel(settings: settings, store: ModelStore(folder)),
+          model: LocalModel(
+            settings: settings,
+            store: ModelStore(folder, models: testModels),
+          ),
           chats: ChatStore(folder),
           updates: Updates(settings: settings),
           initialKey: key,

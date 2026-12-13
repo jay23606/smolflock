@@ -1,4 +1,5 @@
 name: qwen2.5-coder
+title: Qwen2.5 Coder 1.5B
 description: Writes and fixes program code in many languages.
 
 abilities:

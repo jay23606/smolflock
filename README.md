@@ -250,7 +250,7 @@ SmolFlock is young and moving quickly.
 | Connecting over the internet | ✅ Tested, new |
 | Looking things up in Wikipedia | ✅ [Measured](docs/benchmarks.md#looking-things-up), new |
 | Summarize, translate, classify, extract | ✅ Ready |
-| [Teams of experts](docs/experts.md), on the command line | 🧪 [Measured](docs/benchmarks.md#a-real-team-of-experts) on one computer, needs testers with several phones |
+| [Teams of experts](docs/experts.md) | 🧪 [Measured](docs/benchmarks.md#a-real-team-of-experts) on one computer, not in a release yet, needs testers with several phones |
 | Mac app | ✅ Tested |
 | Windows app | 🧪 Installs and starts in automated tests, needs testers |
 | macOS command line, with the built-in Apple model | ✅ Tested |

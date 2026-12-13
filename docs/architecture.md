@@ -73,8 +73,10 @@ certain about what it covers.
 Giving a device its next job when it finishes the last one needs no estimate.
 
 **One device writes a whole chat answer.** Splitting an answer would make it slower and
-not better. Only `smolflock team` uses several. The device with the biggest model is asked first, and the next one only if
-it is busy or leaves.
+not better. Several devices only share one when it needs several [experts](experts.md).
+Planning takes many seconds on a phone, so it only happens if the words of the question
+hint at something that another device is better at. Otherwise the device with the biggest
+model is asked first, and the next one only if it is busy or leaves.
 
 **The model decides when to search, in a step of its own.** Large models are given tools
 and call them when they need to. Small models often do not: given a search tool,

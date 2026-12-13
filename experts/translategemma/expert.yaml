@@ -1,4 +1,5 @@
 name: translategemma
+title: TranslateGemma 4B
 description: Translates between 55 languages, Bengali and Hindi included.
 
 abilities:
