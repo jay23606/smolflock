@@ -2,6 +2,26 @@
 
 Thank you for helping. Small contributions are welcome, and so are questions.
 
+## Find something to do
+
+- [Good first issues](https://github.com/zamansheikh/smolflock/labels/good%20first%20issue)
+  are small and say where to look.
+- [No code needed](https://github.com/zamansheikh/smolflock/labels/no%20code%20needed)
+  is for testers, translators and writers.
+
+Write a comment in the issue before you start, so that two people do not do the same
+work. If you have not heard back after a few days, just go ahead.
+
+## Your first pull request
+
+1. Fork the repository and clone your fork.
+2. Make a branch: `git switch -c my-change`.
+3. Make your change and run the checks below.
+4. Commit, push to your fork, and open a pull request against `main`.
+
+You may use AI tools. You are still responsible for what you send: read it, try it, and
+be able to explain it.
+
 ## Add a skill (no programming needed)
 
 1. Copy `skills/classify` to `skills/your-skill`.

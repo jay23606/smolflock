@@ -1,0 +1,35 @@
+name: Something does not work
+description: Tell us what broke. Short is fine.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: |
+        1. Open the app
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and system
+      placeholder: Pixel 6, Android 17
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SmolFlock version and model
+      placeholder: 0.2.0, Gemma 4 E2B
+  - type: markdown
+    attributes:
+      value: |
+        **Please never post your join code.** Anyone who has it can use your devices. Found a security problem? Report it [privately](https://github.com/zamansheikh/smolflock/security/advisories/new) instead.

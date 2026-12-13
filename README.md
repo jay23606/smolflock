@@ -253,6 +253,9 @@ here](docs/benchmarks.md). See also the [roadmap](docs/roadmap.md).
 
 ## Join the flock
 
+- **Pick a [good first issue](https://github.com/zamansheikh/smolflock/labels/good%20first%20issue).**
+  They are small and say where to look. Many
+  [need no code](https://github.com/zamansheikh/smolflock/labels/no%20code%20needed).
 - **Write a skill.** It is one small text file and needs no programming.
   [Start here](docs/skills.md).
 - **Test it** on your devices and tell us what broke.
