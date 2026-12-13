@@ -50,14 +50,14 @@ class UpdateBanner extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'SmolFlock ${release.version} is here',
+                                  'SmolFlock ${release.version}',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
                                 Text(
                                   switch (progress) {
-                                    null => 'What is new?',
+                                    null => 'See what is new',
                                     < 1 =>
                                       'Downloading, '
                                           '${(progress * 100).floor()}% of '

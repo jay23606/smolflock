@@ -8,10 +8,34 @@
 4. Merge, then push a tag such as `v0.1.0`. GitHub builds again and makes a **draft**
    release with the files and their checksums. Nobody sees it until you publish it.
 5. Build the Android app on the computer that has the release key, with
-   `app/packaging/android/build_apk.sh`, and add it to the draft. Raise the number after
-   the `+` in the version of `app/pubspec.yaml` each time, or phones refuse the update.
-6. After you have published the release, run `deploy/website.sh`, so that the website
-   offers it.
+   `app/packaging/android/build_apk.sh`. Raise the number after the `+` in the version of
+   `app/pubspec.yaml` each time, or phones and Macs refuse the update.
+6. Download the files of the draft into a folder, add the APK, and sign the announcement:
+
+   ```bash
+   dart run tools/sign_release.dart <folder> <file with the update key>
+   ```
+
+   Add the APK, `update.json` and `appcast.xml` to the draft, and the checksum of the APK
+   to `SHA256SUMS`. Without `update.json`, nobody is told about the release.
+7. Publish the release. From this moment on, the apps offer it, so do not exchange its
+   files any more.
+8. Run `deploy/website.sh`, so that the website offers it.
+
+## Updates
+
+The apps read `update.json` from the latest release. It holds the version, what is new
+(the points of `CHANGELOG.md`) and the checksum of each download, and is signed with an
+Ed25519 key. The Mac app uses the same key with [Sparkle](https://sparkle-project.org),
+which reads `appcast.xml`.
+
+**Never lose that key and never share it.** Without it, no installed app can be updated
+again. If you publish apps from your own copy of this project, make your own key with
+`tools/sign_release.dart new-key`, and put its public part into `lib/src/update.dart` and
+`app/macos/Runner/Info.plist`.
+
+GitHub tries a real update on Windows for every release, with
+`app/packaging/windows/try_update.ps1`.
 
 ## Signing
 

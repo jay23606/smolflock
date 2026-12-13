@@ -80,15 +80,28 @@ yours.
 | Model | Right | Wrong | Found nothing useful |
 |---|---|---|---|
 | Gemma 4 E2B, with the text a computer gets | 18 | 0 | 2 |
-| Qwen3.5 2B, with the shorter text a phone gets | 12 | 4 | 4 |
+| Qwen3.5 2B, with the shorter text a phone gets | 12 | 2 | 6 |
 
-The small model mixed up facts that were next to each other: it named the wrong winner of
-a final, and a former chief as the current one. It sounds just as sure as when it is
-right, so look at the sources.
+The small model mixed up facts that were next to each other: it named a version of
+Android that was still being tested, and the final of another year. With 800 tokens of
+text instead of 500 it made 4 such mistakes instead of 2. It sounds just as sure as when
+it is right, so look at the sources.
 
 **What it costs.** Reading the question and deciding took 0.1 to 0.2 seconds on the Mac,
 and 6 to 8 seconds with Qwen3.5 2B on a Pixel 6, for every message. Searching took 1 to 3
-seconds. We have not measured a complete answer with sources on a phone yet.
+seconds.
+
+**A complete answer on a Pixel 6**, with Qwen3.5 2B, one run each, measured with 800
+tokens of text. We have shortened it to 500 since then and not measured again.
+
+| Question | First word | Finished |
+|---|---|---|
+| Needs the web | 44 s | 45 s |
+| Does not need it, web allowed | 16 s | 19 s |
+| Web turned off | 6 s | 20 s, a longer answer |
+
+The first question after a while takes about 25 seconds more, because the phone loads the
+model first. If a computer is in your flock, it answers instead, in a few seconds.
 
 ```bash
 llama-server -m Qwen3.5-2B-Q4_K_M.gguf --port 8099 -c 4096 --reasoning off

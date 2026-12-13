@@ -10,6 +10,11 @@ Security tab of the GitHub repository.
 - Someone on your network reading, changing or replaying your jobs.
 - A device without your join code using your devices.
 
+- **A false update.** The app only installs a version that is signed with a key which is
+  on no server, and Android also checks its own signature. Someone who takes over our
+  GitHub account could hide a new version from you, but not send you a program of theirs.
+  This starts with the second version you install: compare the checksum of the first one.
+
 ## What it does not protect against
 
 - **A device in your flock.** It can read the jobs it works on, and it can return
@@ -24,6 +29,8 @@ Security tab of the GitHub repository.
   model writes a few search words when a question needs them, and your device sends them
   to Wikipedia. The words can tell what you are asking about, and Wikipedia sees your
   internet address. The words are shown above each answer. The chat itself is not sent.
+- **Asking for updates.** Once a day the app reads a file from GitHub, which sees your
+  internet address but nothing about you or your chats. Turn it off under **Devices**.
 - **Being noticed.** Others on the network can see that a flock exists and how
   much data it sends. If you connect over the internet, the relay sees this too, and
   the internet addresses of your devices.

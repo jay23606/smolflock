@@ -155,9 +155,9 @@ void main() {
     expect(find.text('Update'), findsNothing);
     await updates.look();
     await tester.pump();
-    expect(find.text('SmolFlock 9.0.0 is here'), findsOneWidget);
+    expect(find.text('SmolFlock 9.0.0'), findsOneWidget);
 
-    await tester.tap(find.text('What is new?'));
+    await tester.tap(find.text('See what is new'));
     await tester.pumpAndSettle();
     expect(find.text('It can fly.'), findsOneWidget);
     await tester.tapAt(const Offset(160, 20));

@@ -490,8 +490,9 @@ Stream<ChatEvent> askWithWeb(
     // Of two passages that fit, the one about this year is the better one.
     query == _news ? question : '$query $question ${time.year}',
     found,
-    // A phone without a fast chip reads about 60 tokens per second.
-    budget: workers.isNotEmpty && workers.first.isComputer ? 1700 : 800,
+    // A phone without a fast chip reads this in about 20 seconds, and the
+    // small models that fit on one mix up less when there is less.
+    budget: workers.isNotEmpty && workers.first.isComputer ? 1700 : 500,
   );
   yield ChatSources(sources);
   yield* askFlock(

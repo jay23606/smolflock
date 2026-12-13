@@ -18,6 +18,8 @@ void main() {
       'SmolFlock-$version.dmg',
       'SmolFlock-$version-Setup.exe',
       'SmolFlock-$version-android.apk',
+      'SmolFlock-x86_64.AppImage',
+      'SmolFlock-aarch64.AppImage',
     ]) {
       expect(page, contains('/$file"'));
     }

@@ -15,6 +15,7 @@ The core is one Dart package. The same code runs inside the
 | `engine.dart` | Connecting to a model |
 | `chat.dart` | Conversations, and choosing who answers |
 | `web.dart` | Deciding when to look something up, and finding the right text |
+| `update.dart` | Finding, checking and downloading a new version of the app |
 | `relay.dart` | Connections over the internet, and the relay itself |
 | `qr.dart` | Join codes as QR codes |
 

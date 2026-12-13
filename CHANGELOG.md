@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-13)
 
+- **Updates itself.** The app tells you when there is a new version, and one tap installs
+  it, on every system. You need to install this version by hand one last time.
+- **Linux app**, as an AppImage for Intel, AMD and ARM.
 - **Knows the date and time.**
 - **Looks things up in Wikipedia** when a question needs fresh facts, if you allow it. The
   model decides when, and the app shows what it searched for and its sources. Works in the
