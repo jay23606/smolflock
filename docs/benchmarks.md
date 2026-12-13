@@ -228,8 +228,18 @@ This is what we hoped for: together they do something that none of them can do a
   message it had 12 of 32 right, and the team has 15.
 - Between the first and the last version we looked at the mistakes in these jobs, although
   we tried our changes on other ones. New jobs would be a fairer test.
-- It took 13 to 20 seconds per job on the Mac. We have not measured it on phones yet, and
-  they are several times slower.
+- It took 13 to 20 seconds per job on the Mac.
+
+**With a real phone.** A Pixel 6 and a Mac on the same Wi-Fi, one run each, so these are
+only a first impression.
+
+| What the Pixel 6 did | Time |
+|---|---|
+| The math in four jobs, while the Mac planned and translated | 21 to 26 seconds per job |
+| Planning and translating, while the Mac did the math | 23 seconds, or 35 if its model was not loaded yet |
+
+All of these answers were right. Planning alone takes such a phone about 19 seconds. That
+is why the app only plans when the words of a question hint at an expert.
 
 ```bash
 python3 tools/experts/team.py smolflock team --json

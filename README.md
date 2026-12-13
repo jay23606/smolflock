@@ -39,6 +39,8 @@ No subscription. No account. No data center. Your words stay on devices you own.
   your chat.
 - **Together.** The strongest device answers. If it leaves in the middle of a
   sentence, the next one takes over.
+- **As a team.** Give your devices different [experts](docs/experts.md): one for math, one
+  for translating, one for code. When a question needs several, they answer it together.
 
 <p align="center">
   <img src="docs/assets/app.png" alt="The SmolFlock app on a phone: a new chat, an answer, and the devices." width="100%">
@@ -250,7 +252,7 @@ SmolFlock is young and moving quickly.
 | Connecting over the internet | ✅ Tested, new |
 | Looking things up in Wikipedia | ✅ [Measured](docs/benchmarks.md#looking-things-up), new |
 | Summarize, translate, classify, extract | ✅ Ready |
-| [Teams of experts](docs/experts.md) | 🧪 [Measured](docs/benchmarks.md#a-real-team-of-experts) on one computer, not in a release yet, needs testers with several phones |
+| [Teams of experts](docs/experts.md) | ✅ [Measured](docs/benchmarks.md#a-real-team-of-experts), tried with a Pixel 6 and a Mac, needs testers with several phones |
 | Mac app | ✅ Tested |
 | Windows app | 🧪 Installs and starts in automated tests, needs testers |
 | macOS command line, with the built-in Apple model | ✅ Tested |

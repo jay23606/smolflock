@@ -16,8 +16,8 @@ Each step has to prove something before the next one starts.
    such as translating free schoolbooks. Private chats never go to strangers. This
    needs answers to hard questions about cheating and abuse first.
 8. **[Experts](experts.md)** (started): each device is good at something else, and they do a
-   job together, in the chat and on the command line. Next are measurements on real
-   phones, at least two copies of each expert, and answers that several devices vote on. Later, many small additions (LoRA)
+   job together, in the chat and on the command line. Next are measurements with
+   several phones, at least two copies of each expert, and answers that several devices vote on. Later, many small additions (LoRA)
    to one shared model could give a single phone several experts.
 9. **Tools** (started): the model looks things up in Wikipedia when it needs to. Next are
    exact helpers such as a calculator and the weather, so it never has to guess.
