@@ -19,6 +19,10 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
+<p align="center">
+  <strong>English</strong> · <a href="docs/readme/README.id.md">Bahasa Indonesia</a>
+</p>
+
 **SmolFlock is AI that belongs to you.** Chat with it, and give it big piles of
 work. It runs on your own phones and computers, and they help each other: your phone
 can ask the stronger computer at home, and carry on alone when you are offline.
