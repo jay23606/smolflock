@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2 (not released yet)
+
+- **Simplify** skill: rewrite a hard text in simple words. Please check dates and
+  amounts against the original text.
+
 ## 0.4.1 (not released yet)
 
 - **Report a harmful answer** with the flag below it. Only that answer is sent, and your

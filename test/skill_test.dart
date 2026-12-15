@@ -161,6 +161,21 @@ void main() {
     expect(job.problemsWith('great'), hasLength(1));
   });
 
+  test('the simplify skill works paragraph by paragraph', () {
+    final skill = SkillLibrary([Directory('skills')]).find('simplify');
+    final jobs = skill.jobsFor(
+      'Pay by 1 May 2026.\n\nAsk Mrs. Ito.',
+      source: 'x',
+      params: {'language': 'English'},
+    );
+    expect(jobs, hasLength(2));
+    expect(jobs.first.prompt, contains('simple English'));
+    expect(jobs.first.prompt, contains('short sentences'));
+    expect(jobs.first.prompt, contains('date, time, amount'));
+    expect(jobs.first.prompt, contains('Pay by 1 May 2026.'));
+    expect(jobs.last.prompt, contains('Ask Mrs. Ito.'));
+  });
+
   test('every skill in the repository is valid and usable', () {
     final skills = SkillLibrary([Directory('skills')]).all();
     expect(skills, hasLength(greaterThanOrEqualTo(4)));
